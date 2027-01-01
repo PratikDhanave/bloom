@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import Page from '../components/Page';
 import { useDreamGoals, useSyncStatus } from '../hooks/useIndexedDB';
 import { useNotifications } from '../hooks/useNotifications';
@@ -82,6 +83,8 @@ export default function DreamGoals() {
           // Check goal completion
           if (prevGoal.status !== 'completed' && goal.status === 'completed') {
             notifyGoalComplete(goal.title);
+            // Trigger haptic celebration
+            notification('success');
           }
         }
       }
@@ -396,135 +399,151 @@ export default function DreamGoals() {
         )}
 
         {goals.length > 0 && (
-          <div className="space-y-4">
-            {goals.map((goal) => {
-              const s = statusColors[goal.status];
-              const catColor = categoryColors[goal.category] || '#4285f4';
-              const completedMilestones = goal.milestones.filter(m => m.completed).length;
-              const totalMilestones = goal.milestones.length;
-              const progress = goal.progress || (totalMilestones > 0 ? (completedMilestones / totalMilestones) * 100 : 0);
-              const isExpanded = expandedGoal === goal.id;
+          <AnimatePresence>
+            <motion.div
+              initial="initial"
+              animate="animate"
+              variants={{ initial: {}, animate: { transition: { staggerChildren: 0.05 } } }}
+              className="space-y-4"
+            >
+              {goals.map((goal) => {
+                const s = statusColors[goal.status];
+                const catColor = categoryColors[goal.category] || '#4285f4';
+                const completedMilestones = goal.milestones.filter(m => m.completed).length;
+                const totalMilestones = goal.milestones.length;
+                const progress = goal.progress || (totalMilestones > 0 ? (completedMilestones / totalMilestones) * 100 : 0);
+                const isExpanded = expandedGoal === goal.id;
 
-              return (
-                <div key={goal.id} className="card hover:shadow-md transition-shadow">
-                  <div className="card-body">
-                    <div className="flex items-start gap-4">
-                      <div className="flex-shrink-0 w-14 h-14 rounded-2xl flex items-center justify-center text-3xl"
-                        style={{ backgroundColor: `${catColor}20` }}>
-                        {categoryIcons[goal.category] || '🎯'}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-2">
-                          <h3 className="font-semibold text-google-800 dark:text-gray-100">{goal.title}</h3>
-                          <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${s.bg} ${s.text}`}>
-                            {goal.status.charAt(0).toUpperCase() + goal.status.slice(1)}
-                          </span>
+                return (
+                  <motion.div
+                    key={goal.id}
+                    variants={{
+                      initial: { opacity: 0, y: 20 },
+                      animate: { opacity: 1, y: 0 },
+                      exit: { opacity: 0, y: -20, height: 0, margin: 0, padding: 0, overflow: 'hidden' },
+                    }}
+                    className="card hover:shadow-md transition-shadow"
+                    whileHover={{ y: -2, boxShadow: '0 8px 16px rgba(0,0,0,0.1)' }}
+                  >
+                    <div className="card-body">
+                      <div className="flex items-start gap-4">
+                        <div className="flex-shrink-0 w-14 h-14 rounded-2xl flex items-center justify-center text-3xl"
+                          style={{ backgroundColor: `${catColor}20` }}>
+                          {categoryIcons[goal.category] || '🎯'}
                         </div>
-                        {goal.description && (
-                          <p className="text-google-600 dark:text-gray-400 mb-2 line-clamp-2">{goal.description}</p>
-                        )}
-                        <div className="flex items-center gap-4 text-sm text-google-400 dark:text-gray-500">
-                          <span className="flex items-center gap-1">
-                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: catColor }}></span>
-                            {goal.category}
-                          </span>
-                          {goal.targetDate && (
-                            <span className="flex items-center gap-1">📅 {goal.targetDate}</span>
-                          )}
-                          {totalMilestones > 0 && (
-                            <span>{completedMilestones}/{totalMilestones} milestones</span>
-                          )}
-                        </div>
-                        {totalMilestones > 0 && (
-                          <div className="mt-2 w-full bg-google-100 dark:bg-gray-700 rounded-full h-2">
-                            <div
-                              className="h-2 rounded-full transition-all duration-300"
-                              style={{
-                                width: `${progress}%`,
-                                backgroundColor: catColor,
-                              }}
-                            ></div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-2">
+                            <h3 className="font-semibold text-google-800 dark:text-gray-100">{goal.title}</h3>
+                            <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${s.bg} ${s.text}`}>
+                              {goal.status.charAt(0).toUpperCase() + goal.status.slice(1)}
+                            </span>
                           </div>
-                        )}
-                      </div>
-                      <div className="flex flex-col items-end gap-2">
-                        <button
-                          onClick={() => setExpandedGoal(isExpanded ? null : goal.id)}
-                          className="btn-secondary text-sm"
-                        >
-                          {isExpanded ? 'Collapse' : 'Expand'}
-                        </button>
-                        <div className="flex items-center gap-2">
+                          {goal.description && (
+                            <p className="text-google-600 dark:text-gray-400 mb-2 line-clamp-2">{goal.description}</p>
+                          )}
+                          <div className="flex items-center gap-4 text-sm text-google-400 dark:text-gray-500">
+                            <span className="flex items-center gap-1">
+                              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: catColor }}></span>
+                              {goal.category}
+                            </span>
+                            {goal.targetDate && (
+                              <span className="flex items-center gap-1">📅 {goal.targetDate}</span>
+                            )}
+                            {totalMilestones > 0 && (
+                              <span>{completedMilestones}/{totalMilestones} milestones</span>
+                            )}
+                          </div>
+                          {totalMilestones > 0 && (
+                            <div className="mt-2 w-full bg-google-100 dark:bg-gray-700 rounded-full h-2">
+                              <motion.div
+                                initial={{ width: 0 }}
+                                animate={{ width: `${progress}%` }}
+                                transition={{ type: 'spring', stiffness: 100, damping: 15, duration: 0.8 }}
+                                className="h-2 rounded-full"
+                                style={{ backgroundColor: catColor }}
+                              ></motion.div>
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex flex-col items-end gap-2">
                           <button
-                            onClick={() => editGoal(goal)}
+                            onClick={() => setExpandedGoal(isExpanded ? null : goal.id)}
                             className="btn-secondary text-sm"
                           >
-                            Edit
+                            {isExpanded ? 'Collapse' : 'Expand'}
                           </button>
-                          <button
-                            onClick={() => deleteGoal(goal.id)}
-                            className="btn-secondary text-sm text-googleDanger-600 hover:bg-googleDanger-50"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Expanded Milestones */}
-                    {isExpanded && goal.milestones.length > 0 && (
-                      <div className="mt-4 pt-4 border-t border-google-200 dark:border-gray-700 space-y-2">
-                        {goal.milestones.map((m) => (
-                          <div
-                            key={m.id}
-                            className="flex items-center gap-3 p-3 bg-google-50 dark:bg-gray-800 rounded-lg"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={m.completed}
-                              onChange={() => toggleMilestone(goal, m.id)}
-                              className="h-5 w-5 text-google-500 border-google-300 rounded focus:ring-google-500 cursor-pointer"
-                            />
-                            <div className="flex-1 min-w-0">
-                              <p className={`font-medium ${m.completed ? 'line-through text-google-400 dark:text-gray-500' : 'text-google-800 dark:text-gray-100'}`}>
-                                {m.title}
-                              </p>
-                              {m.description && (
-                                <p className={`text-sm ${m.completed ? 'text-google-400 dark:text-gray-500' : 'text-google-500 dark:text-gray-400'}`}>
-                                  {m.description}
-                                </p>
-                              )}
-                              {m.targetDate && (
-                                <p className={`text-xs ${m.completed ? 'text-google-400 dark:text-gray-500' : 'text-google-500 dark:text-gray-400'}`}>
-                                  Due: {m.targetDate}
-                                </p>
-                              )}
-                            </div>
+                          <div className="flex items-center gap-2">
                             <button
-                              onClick={() => {
-                                const updatedMilestones = goal.milestones.filter(mil => mil.id !== m.id);
-                                const completedCount = updatedMilestones.filter(mil => mil.completed).length;
-                                const prog = updatedMilestones.length > 0 ? (completedCount / updatedMilestones.length) * 100 : 0;
-                                update({ ...goal, milestones: updatedMilestones, progress: prog, updatedAt: new Date().toISOString() });
-                              }}
+                              onClick={() => editGoal(goal)}
+                              className="btn-secondary text-sm"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => deleteGoal(goal.id)}
                               className="btn-secondary text-sm text-googleDanger-600 hover:bg-googleDanger-50"
                             >
-                              Remove
+                              Delete
                             </button>
                           </div>
-                        ))}
-                        {goal.milestones.length === 0 && (
-                          <p className="text-sm text-google-400 dark:text-gray-500 text-center py-4">
-                            No milestones yet. Edit goal to add some.
-                          </p>
-                        )}
+                        </div>
                       </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+
+                      {/* Expanded Milestones */}
+                      {isExpanded && goal.milestones.length > 0 && (
+                        <div className="mt-4 pt-4 border-t border-google-200 dark:border-gray-700 space-y-2">
+                          {goal.milestones.map((m) => (
+                            <div
+                              key={m.id}
+                              className="flex items-center gap-3 p-3 bg-google-50 dark:bg-gray-800 rounded-lg"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={m.completed}
+                                onChange={() => toggleMilestone(goal, m.id)}
+                                className="h-5 w-5 text-google-500 border-google-300 rounded focus:ring-google-500 cursor-pointer"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <p className={`font-medium ${m.completed ? 'line-through text-google-400 dark:text-gray-500' : 'text-google-800 dark:text-gray-100'}`}>
+                                  {m.title}
+                                </p>
+                                {m.description && (
+                                  <p className={`text-sm ${m.completed ? 'text-google-400 dark:text-gray-500' : 'text-google-500 dark:text-gray-400'}`}>
+                                    {m.description}
+                                  </p>
+                                )}
+                                {m.targetDate && (
+                                  <p className={`text-xs ${m.completed ? 'text-google-400 dark:text-gray-500' : 'text-google-500 dark:text-gray-400'}`}>
+                                    Due: {m.targetDate}
+                                  </p>
+                                )}
+                              </div>
+                              <button
+                                onClick={() => {
+                                  const updatedMilestones = goal.milestones.filter(mil => mil.id !== m.id);
+                                  const completedCount = updatedMilestones.filter(mil => mil.completed).length;
+                                  const prog = updatedMilestones.length > 0 ? (completedCount / updatedMilestones.length) * 100 : 0;
+                                  update({ ...goal, milestones: updatedMilestones, progress: prog, updatedAt: new Date().toISOString() });
+                                }}
+                                className="btn-secondary text-sm text-googleDanger-600 hover:bg-googleDanger-50"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          ))}
+                          {goal.milestones.length === 0 && (
+                            <p className="text-sm text-google-400 dark:text-gray-500 text-center py-4">
+                              No milestones yet. Edit goal to add some.
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </motion.div>
+          </AnimatePresence>
         )}
       </div>
     </Page>

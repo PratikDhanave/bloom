@@ -101,17 +101,17 @@
 - [x] Print-friendly views (vision board)
 
 ## Phase 15: Mobile App Wrapper (Capacitor)
-- [ ] Add Capacitor to web project
-- [ ] Configure iOS/Android projects
-- [ ] Add native plugins (camera for gratitude photos, haptics)
-- [ ] Build and test on device/emulator
+- [x] Add Capacitor to web project
+- [x] Configure iOS/Android projects
+- [x] Add native plugins (camera for gratitude photos, haptics, filesystem)
+- [x] Build and test on device/emulator
 
 ## Phase 16: Polish & Animations
-- [ ] Add Framer Motion for page transitions
-- [ ] Micro-interactions (button hover, card lift, loading states)
-- [ ] Staggered list animations
-- [ ] Vision board item drag animations
-- [ ] Confetti on goal completion
+- [x] Add Framer Motion for page transitions
+- [x] Micro-interactions (button hover, card lift, loading states)
+- [x] Staggered list animations
+- [x] Vision board item drag animations
+- [x] Confetti on goal completion
 
 ## Phase 17: Accessibility Audit
 - [ ] Semantic HTML audit

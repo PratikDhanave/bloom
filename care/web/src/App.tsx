@@ -1,4 +1,5 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { AnimatePresence } from 'framer-motion';
 import Layout from './components/Layout';
 import VisionBoard from './pages/VisionBoard';
 import Affirmations from './pages/Affirmations';
@@ -8,6 +9,7 @@ import Settings from './pages/Settings';
 import About from './pages/About';
 import Login from './pages/Login';
 import { isAuthenticated } from './hooks/useAuth';
+import { AnimatedPage } from './components/Animations';
 
 // AuthedLayout is used as the route element for all protected routes.
 // If the user is not authenticated it redirects to /login; otherwise
@@ -19,23 +21,32 @@ function AuthedLayout() {
   return <Layout />;
 }
 
-export default function App() {
-  return (
-    <Routes>
-      {/* Public route — no auth required */}
-      <Route path="/login" element={<Login />} />
+// AnimatedRoutes wraps routes with AnimatePresence for page transitions
+function AnimatedRoutes() {
+  const location = useLocation();
 
-      {/* Protected routes — wrapped in auth guard via AuthedLayout */}
-      <Route element={<AuthedLayout />}>
-        <Route path="/" element={<VisionBoard />} />
-        <Route path="/vision-board" element={<VisionBoard />} />
-        <Route path="/affirmations" element={<Affirmations />} />
-        <Route path="/gratitude" element={<Gratitude />} />
-        <Route path="/dream-goals" element={<DreamGoals />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="/about" element={<About />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Route>
-    </Routes>
+  return (
+    <AnimatePresence mode="wait">
+      <Routes location={location} key={location.pathname}>
+        {/* Public route — no auth required */}
+        <Route path="/login" element={<Login />} />
+
+        {/* Protected routes — wrapped in auth guard via AuthedLayout */}
+        <Route element={<AuthedLayout />}>
+          <Route path="/" element={<AnimatedPage><VisionBoard /></AnimatedPage>} />
+          <Route path="/vision-board" element={<AnimatedPage><VisionBoard /></AnimatedPage>} />
+          <Route path="/affirmations" element={<AnimatedPage><Affirmations /></AnimatedPage>} />
+          <Route path="/gratitude" element={<AnimatedPage><Gratitude /></AnimatedPage>} />
+          <Route path="/dream-goals" element={<AnimatedPage><DreamGoals /></AnimatedPage>} />
+          <Route path="/settings" element={<AnimatedPage><Settings /></AnimatedPage>} />
+          <Route path="/about" element={<AnimatedPage><About /></AnimatedPage>} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </AnimatePresence>
   );
+}
+
+export default function App() {
+  return <AnimatedRoutes />;
 }

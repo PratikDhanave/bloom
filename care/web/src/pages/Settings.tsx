@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { motion } from 'framer-motion';
 import Page from '../components/Page';
 import { usePreferences, useSyncStatus } from '../hooks/useIndexedDB';
 import { useDarkMode } from '../hooks/useDarkMode';
 import { useNotifications } from '../hooks/useNotifications';
 import { getCurrentUser } from '../hooks/useAuth';
+import { staggerContainer, staggerItem } from '../components/Animations';
 
 // Validation schemas for import data (matching IndexedDB types)
 interface ImportVisionBoard {
@@ -471,46 +473,58 @@ export default function Settings() {
     >
       <div className="space-y-6 max-w-2xl">
         {message && (
-          <div className={`p-4 rounded-lg ${message.type === 'success' ? 'bg-googleSuccess-50 border border-googleSuccess-200 text-googleSuccess-800' : 'bg-googleDanger-50 border border-googleDanger-200 text-googleDanger-800'}`}>
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.2 }}
+            className={`p-4 rounded-lg ${message.type === 'success' ? 'bg-googleSuccess-50 border border-googleSuccess-200 text-googleSuccess-800' : 'bg-googleDanger-50 border border-googleDanger-200 text-googleDanger-800'}`}
+          >
             {message.text}
-          </div>
+          </motion.div>
         )}
 
-        {/* Appearance */}
-        <div className="card">
-          <div className="card-header">
-            <h3 className="font-medium text-google-800 dark:text-gray-100">Appearance</h3>
-          </div>
-          <div className="card-body space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-google-700 dark:text-gray-300 mb-2">Theme</label>
-              <div className="grid grid-cols-3 gap-3">
-                {(['light', 'dark', 'system'] as const).map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => handleThemeChange(t)}
-                    className={`p-4 rounded-lg border-2 transition-all text-center ${
-                      prefs?.theme === t
-                        ? 'border-google-500 bg-google-50 dark:bg-google-900'
-                        : 'border-google-200 dark:border-gray-600 hover:border-google-300 dark:hover:border-gray-500'
-                    }`}
-                  >
-                    <div className="text-2xl mb-1">
-                      {t === 'light' ? '☀️' : t === 'dark' ? '🌙' : '💻'}
-                    </div>
-                    <div className="font-medium text-google-800 dark:text-gray-100 capitalize">{t}</div>
-                    <div className="text-xs text-google-400 dark:text-gray-500 mt-1">
-                      {t === 'light' ? 'Always light' : t === 'dark' ? 'Always dark' : 'Match system'}
-                    </div>
-                  </button>
-                ))}
+        <motion.div
+          variants={staggerContainer}
+          initial="initial"
+          animate="animate"
+          className="space-y-6 max-w-2xl"
+        >
+          {/* Appearance */}
+          <motion.div variants={staggerItem} className="card">
+            <div className="card-header">
+              <h3 className="font-medium text-google-800 dark:text-gray-100">Appearance</h3>
+            </div>
+            <div className="card-body space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-google-700 dark:text-gray-300 mb-2">Theme</label>
+                <div className="grid grid-cols-3 gap-3">
+                  {(['light', 'dark', 'system'] as const).map((t) => (
+                    <button
+                      key={t}
+                      onClick={() => handleThemeChange(t)}
+                      className={`p-4 rounded-lg border-2 transition-all text-center ${
+                        prefs?.theme === t
+                          ? 'border-google-500 bg-google-50 dark:bg-google-900'
+                          : 'border-google-200 dark:border-gray-600 hover:border-google-300 dark:hover:border-gray-500'
+                      }`}
+                    >
+                      <div className="text-2xl mb-1">
+                        {t === 'light' ? '☀️' : t === 'dark' ? '🌙' : '💻'}
+                      </div>
+                      <div className="font-medium text-google-800 dark:text-gray-100 capitalize">{t}</div>
+                      <div className="text-xs text-google-400 dark:text-gray-500 mt-1">
+                        {t === 'light' ? 'Always light' : t === 'dark' ? 'Always dark' : 'Match system'}
+                      </div>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-        </div>
+          </motion.div>
 
         {/* Notifications */}
-        <div className="card">
+        <motion.div variants={staggerItem} className="card">
           <div className="card-header">
             <h3 className="font-medium text-google-800 dark:text-gray-100">Notifications</h3>
           </div>
@@ -597,10 +611,10 @@ export default function Settings() {
               </>
             )}
           </div>
-        </div>
+        </motion.div>
 
         {/* Language & Regional */}
-        <div className="card">
+        <motion.div variants={staggerItem} className="card">
           <div className="card-header">
             <h3 className="font-medium text-google-800 dark:text-gray-100">Language & Regional</h3>
           </div>
@@ -624,10 +638,10 @@ export default function Settings() {
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
 
         {/* Data Management */}
-        <div className="card">
+        <motion.div variants={staggerItem} className="card">
           <div className="card-header">
             <h3 className="font-medium text-google-800 dark:text-gray-100">Data Management</h3>
           </div>
@@ -651,10 +665,10 @@ export default function Settings() {
               />
             </div>
           </div>
-        </div>
+        </motion.div>
 
         {/* About */}
-        <div className="card">
+        <motion.div variants={staggerItem} className="card">
           <div className="card-header">
             <h3 className="font-medium text-google-800 dark:text-gray-100">About</h3>
           </div>
@@ -665,23 +679,35 @@ export default function Settings() {
               <span className="text-google-500">Made with love as a gift 💝</span>
             </p>
           </div>
-        </div>
+        </motion.div>
 
         {/* Save Button */}
-        <div className="text-center">
-          <button
+        <motion.div variants={staggerItem} className="text-center">
+          <motion.button
             onClick={savePrefs}
             disabled={saving}
             className="btn-primary w-full sm:w-auto"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
           >
             {saving ? 'Saving...' : 'Save Settings'}
-          </button>
-        </div>
+          </motion.button>
+        </motion.div>
 
         {/* Export Modal */}
         {showExportModal && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white dark:bg-gray-800 rounded-xl p-6 w-full max-w-md max-h-[80vh] overflow-auto">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="bg-white dark:bg-gray-800 rounded-xl p-6 w-full max-w-md max-h-[80vh] overflow-auto"
+            >
               <h3 className="text-lg font-medium mb-4">Export Complete</h3>
               <p className="text-sm text-google-600 dark:text-gray-400 mb-4">
                 Your data has been exported. Click below to download the JSON file.
@@ -700,9 +726,10 @@ export default function Settings() {
                   Download
                 </button>
               </div>
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
         )}
+        </motion.div>
       </div>
     </Page>
   );

@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import Page from '../components/Page';
 import { useAffirmations, useSyncStatus } from '../hooks/useIndexedDB';
+import { staggerContainer, staggerItem } from '../components/Animations';
 
 interface Affirmation {
   id: string;
@@ -251,53 +253,65 @@ export default function Affirmations() {
         )}
 
         {filteredAffirmations.length > 0 && (
-          <div className="space-y-3">
-            {filteredAffirmations.map((a) => (
-              <div
-                key={a.id}
-                className="card hover:shadow-md transition-shadow"
-              >
-                <div className="card-body">
-                  <div className="flex items-start gap-4">
-                    <div className="flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center text-2xl"
-                      style={{ backgroundColor: `${categoryColors[a.category] || '#4285f4'}20` }}>
-                      {categoryIcons[a.category] || '✨'}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-google-800 dark:text-gray-100 mb-2">{a.text}</p>
-                      <div className="flex items-center gap-3 text-sm text-google-400 dark:text-gray-500">
-                        <span className="px-2 py-0.5 rounded-full text-xs font-medium"
-                          style={{
-                            backgroundColor: `${categoryColors[a.category] || '#4285f4'}20`,
-                            color: categoryColors[a.category] || '#4285f4',
-                          }}>
-                          {categoryIcons[a.category]} {a.category}
-                        </span>
-                        {a.schedule && <span className="font-mono">{a.schedule}</span>}
-                        <span className={a.active ? 'text-googleSuccess-600' : 'text-google-400'}>
-                          {a.active ? '● Active' : '○ Inactive'}
-                        </span>
+          <AnimatePresence>
+            <motion.div
+              initial="initial"
+              animate="animate"
+              variants={staggerContainer}
+              className="space-y-3"
+            >
+              {filteredAffirmations.map((a) => (
+                <motion.div
+                  key={a.id}
+                  variants={staggerItem}
+                  className="card hover:shadow-md transition-shadow"
+                  whileHover={{ y: -2, boxShadow: '0 8px 16px rgba(0,0,0,0.1)' }}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                >
+                  <div className="card-body">
+                    <div className="flex items-start gap-4">
+                      <div className="flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center text-2xl"
+                        style={{ backgroundColor: `${categoryColors[a.category] || '#4285f4'}20` }}>
+                        {categoryIcons[a.category] || '✨'}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-google-800 dark:text-gray-100 mb-2">{a.text}</p>
+                        <div className="flex items-center gap-3 text-sm text-google-400 dark:text-gray-500">
+                          <span className="px-2 py-0.5 rounded-full text-xs font-medium"
+                            style={{
+                              backgroundColor: `${categoryColors[a.category] || '#4285f4'}20`,
+                              color: categoryColors[a.category] || '#4285f4',
+                            }}>
+                            {categoryIcons[a.category]} {a.category}
+                          </span>
+                          {a.schedule && <span className="font-mono">{a.schedule}</span>}
+                          <span className={a.active ? 'text-googleSuccess-600' : 'text-google-400'}>
+                            {a.active ? '● Active' : '○ Inactive'}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => editAffirmation(a)}
+                          className="btn-secondary text-sm"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => deleteAffirmation(a.id)}
+                          className="btn-secondary text-sm text-googleDanger-600 hover:bg-googleDanger-50"
+                        >
+                          Delete
+                        </button>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => editAffirmation(a)}
-                        className="btn-secondary text-sm"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => deleteAffirmation(a.id)}
-                        className="btn-secondary text-sm text-googleDanger-600 hover:bg-googleDanger-50"
-                      >
-                        Delete
-                      </button>
-                    </div>
                   </div>
-                </div>
-              </div>
-            ))}
-          </div>
+                </motion.div>
+              ))}
+            </motion.div>
+          </AnimatePresence>
         )}
       </div>
     </Page>

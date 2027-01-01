@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import Page from '../components/Page';
 import { useGratitude, useSyncStatus } from '../hooks/useIndexedDB';
 import { useCamera, useHaptics } from '../hooks/useCapacitor';
+import { staggerContainer, staggerItem } from '../components/Animations';
 
 interface GratitudeEntry {
   id: string;
@@ -241,59 +243,71 @@ export default function Gratitude() {
         )}
 
         {entries.length > 0 && (
-          <div className="space-y-3">
-            {entries.map((entry) => (
-              <div
-                key={entry.id}
-                className="card hover:shadow-md transition-shadow"
-              >
-                <div className="card-body">
-                  <div className="flex items-start gap-4">
-                    <div className="flex-shrink-0 w-12 h-12 rounded-full bg-googleWarning-100 dark:bg-googleWarning-900 flex items-center justify-center text-2xl">
-                      {moodEmojis[entry.mood || 'grateful'] || '🙏'}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-google-800 dark:text-gray-100 mb-2">{entry.text}</p>
-                      <div className="flex items-center gap-2 flex-wrap text-sm text-google-400 dark:text-gray-500">
-                        <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-googleWarning-100 dark:bg-googleWarning-900 text-googleWarning-800 dark:text-googleWarning-200">
-                          {moodEmojis[entry.mood || 'grateful']} {entry.mood}
-                        </span>
-                        <span className="font-mono text-xs">
-                          {new Date(entry.date).toLocaleDateString()}
-                        </span>
+          <AnimatePresence>
+            <motion.div
+              initial="initial"
+              animate="animate"
+              variants={staggerContainer}
+              className="space-y-3"
+            >
+              {entries.map((entry) => (
+                <motion.div
+                  key={entry.id}
+                  variants={staggerItem}
+                  className="card hover:shadow-md transition-shadow"
+                  whileHover={{ y: -2, boxShadow: '0 8px 16px rgba(0,0,0,0.1)' }}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                >
+                  <div className="card-body">
+                    <div className="flex items-start gap-4">
+                      <div className="flex-shrink-0 w-12 h-12 rounded-full bg-googleWarning-100 dark:bg-googleWarning-900 flex items-center justify-center text-2xl">
+                        {moodEmojis[entry.mood || 'grateful'] || '🙏'}
                       </div>
-                      {entry.mediaUrls && entry.mediaUrls.length > 0 && (
-                        <div className="mt-2 flex gap-2">
-                          {entry.mediaUrls.slice(0, 3).map((url, i) => (
-                            <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="text-xs text-google-500 hover:underline">
-                              📎 Media {i + 1}
-                            </a>
-                          ))}
-                          {entry.mediaUrls.length > 3 && (
-                            <span className="text-xs text-google-400">+{entry.mediaUrls.length - 3} more</span>
-                          )}
+                      <div className="flex-1 min-w-0">
+                        <p className="text-google-800 dark:text-gray-100 mb-2">{entry.text}</p>
+                        <div className="flex items-center gap-2 flex-wrap text-sm text-google-400 dark:text-gray-500">
+                          <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-googleWarning-100 dark:bg-googleWarning-900 text-googleWarning-800 dark:text-googleWarning-200">
+                            {moodEmojis[entry.mood || 'grateful']} {entry.mood}
+                          </span>
+                          <span className="font-mono text-xs">
+                            {new Date(entry.date).toLocaleDateString()}
+                          </span>
                         </div>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => editEntry(entry)}
-                        className="btn-secondary text-sm"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => deleteEntry(entry.id)}
-                        className="btn-secondary text-sm text-googleDanger-600 hover:bg-googleDanger-50"
-                      >
-                        Delete
-                      </button>
+                        {entry.mediaUrls && entry.mediaUrls.length > 0 && (
+                          <div className="mt-2 flex gap-2">
+                            {entry.mediaUrls.slice(0, 3).map((url, i) => (
+                              <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="text-xs text-google-500 hover:underline">
+                                📎 Media {i + 1}
+                              </a>
+                            ))}
+                            {entry.mediaUrls.length > 3 && (
+                              <span className="text-xs text-google-400">+{entry.mediaUrls.length - 3} more</span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => editEntry(entry)}
+                          className="btn-secondary text-sm"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => deleteEntry(entry.id)}
+                          className="btn-secondary text-sm text-googleDanger-600 hover:bg-googleDanger-50"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </div>
-            ))}
-          </div>
+                </motion.div>
+              ))}
+            </motion.div>
+          </AnimatePresence>
         )}
       </div>
     </Page>

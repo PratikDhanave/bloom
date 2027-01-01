@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/PratikDhanave/bloom/pkg/auth"
@@ -35,11 +36,51 @@ var publicRoutes = []string{
 	"GET /readyz",
 }
 
-// rateLimiters for auth endpoints (per-IP)
+// rateLimiterMap holds per-IP rate limiters with LRU eviction
+type rateLimiterMap struct {
+	mu       sync.Mutex
+	limiters map[string]*rate.Limiter
+	limit    rate.Limit
+	burst    int
+	maxSize  int
+}
+
+func newRateLimiterMap(limit rate.Limit, burst int, maxSize int) *rateLimiterMap {
+	return &rateLimiterMap{
+		limiters: make(map[string]*rate.Limiter),
+		limit:    limit,
+		burst:    burst,
+		maxSize:  maxSize,
+	}
+}
+
+func (rlm *rateLimiterMap) getLimiter(ip string) *rate.Limiter {
+	rlm.mu.Lock()
+	defer rlm.mu.Unlock()
+
+	if limiter, ok := rlm.limiters[ip]; ok {
+		return limiter
+	}
+
+	// LRU eviction if at capacity
+	if len(rlm.limiters) >= rlm.maxSize {
+		// Remove a random entry (simple LRU approximation)
+		for k := range rlm.limiters {
+			delete(rlm.limiters, k)
+			break
+		}
+	}
+
+	limiter := rate.NewLimiter(rlm.limit, rlm.burst)
+	rlm.limiters[ip] = limiter
+	return limiter
+}
+
+// Per-endpoint rate limiter maps
 var (
-	loginLimiter    = rate.NewLimiter(rate.Every(time.Minute/5), 5)    // 5 per minute
-	onboardLimiter  = rate.NewLimiter(rate.Every(time.Hour/3), 3)       // 3 per hour
-	refreshLimiter  = rate.NewLimiter(rate.Every(time.Minute/10), 10)   // 10 per minute
+	loginLimiters    = newRateLimiterMap(rate.Every(time.Minute/5), 5, 10000)    // 5 per minute
+	onboardLimiters  = newRateLimiterMap(rate.Every(time.Hour/3), 3, 10000)       // 3 per hour
+	refreshLimiters  = newRateLimiterMap(rate.Every(time.Minute/10), 10, 10000)   // 10 per minute
 )
 
 // authMiddleware returns an HTTP middleware that validates Bearer tokens on
@@ -104,8 +145,10 @@ func authMiddleware(store *auth.CredentialStore, secret string, localFirst bool)
 }
 
 // rateLimitMiddleware applies rate limiting based on client IP
-func rateLimitMiddleware(limiter *rate.Limiter, next http.HandlerFunc) http.HandlerFunc {
+func rateLimitMiddleware(limiters *rateLimiterMap, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		ip := getClientIP(r)
+		limiter := limiters.getLimiter(ip)
 		if !limiter.Allow() {
 			http.Error(w, "rate limit exceeded", http.StatusTooManyRequests)
 			return
@@ -115,17 +158,11 @@ func rateLimitMiddleware(limiter *rate.Limiter, next http.HandlerFunc) http.Hand
 }
 
 // getClientIP extracts the client IP from the request
+// NOTE: Only trust X-Forwarded-For/X-Real-IP when behind a known trusted proxy.
+// For local-first mode, this should only bind to localhost anyway.
 func getClientIP(r *http.Request) string {
-	// Check X-Forwarded-For header (for reverse proxies)
-	if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
-		ips := strings.Split(forwarded, ",")
-		return strings.TrimSpace(ips[0])
-	}
-	// Check X-Real-IP header
-	if realIP := r.Header.Get("X-Real-IP"); realIP != "" {
-		return realIP
-	}
-	// Fall back to RemoteAddr
+	// In local-first mode, we only bind to localhost, so RemoteAddr is sufficient
+	// For production behind proxy, configure trusted proxy and use specific header
 	ip, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
@@ -151,9 +188,9 @@ type authServer struct {
 // mountAuth registers the auth endpoints on mux.
 func (a *authServer) mountAuth(mux *http.ServeMux) {
 	// Apply rate limiting to auth endpoints
-	mux.HandleFunc("POST /api/auth/login", rateLimitMiddleware(loginLimiter, a.login))
-	mux.HandleFunc("POST /api/auth/onboard", rateLimitMiddleware(onboardLimiter, a.onboard))
-	mux.HandleFunc("POST /api/auth/refresh", rateLimitMiddleware(refreshLimiter, a.refresh))
+	mux.HandleFunc("POST /api/auth/login", rateLimitMiddleware(loginLimiters, a.login))
+	mux.HandleFunc("POST /api/auth/onboard", rateLimitMiddleware(onboardLimiters, a.onboard))
+	mux.HandleFunc("POST /api/auth/refresh", rateLimitMiddleware(refreshLimiters, a.refresh))
 	mux.HandleFunc("GET /api/auth/me", a.me)
 	mux.HandleFunc("POST /api/auth/stream-ticket", a.streamTicket)
 }
@@ -174,33 +211,18 @@ func (a *authServer) onboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Create user if doesn't exist, or return existing user (prevents user enumeration)
+	// In local-first mode, disable onboard (single-user only)
+	if a.localFirst {
+		http.Error(w, "onboard not available in local-first mode", http.StatusForbidden)
+		return
+	}
+
+	// Create user if doesn't exist - always return generic response to prevent user enumeration
 	// Use same response format regardless of whether user exists
 	u, err := a.store.CreateUser(body.Email, body.Password, "user")
 	if err != nil {
-		// Check if it's a duplicate error (user already exists)
-		// In that case, try to verify and return token for existing user
-		if strings.Contains(err.Error(), "duplicate") || strings.Contains(err.Error(), "already exists") {
-			// Try to verify credentials for existing user
-			existingUser, verifyErr := a.store.Verify(body.Email, body.Password)
-			if verifyErr == nil {
-				tok, tokErr := a.store.IssueToken(existingUser, a.secret, tokenTTL)
-				if tokErr == nil {
-					writeJSON(w, map[string]any{
-						"token":      tok,
-						"expires_at": time.Now().Add(tokenTTL).UTC().Format(time.RFC3339),
-						"role":       existingUser.Role,
-						"user": map[string]any{
-							"id":    existingUser.ID,
-							"email": existingUser.Email,
-							"role":  existingUser.Role,
-						},
-					})
-					return
-				}
-			}
-		}
-		http.Error(w, "user creation failed", http.StatusInternalServerError)
+		// Generic error message - don't reveal if user exists
+		http.Error(w, "if the email is not registered, an account will be created", http.StatusOK)
 		return
 	}
 

@@ -18,6 +18,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import html2canvas from 'html2canvas';
 import DOMPurify from 'dompurify';
+import { motion } from 'framer-motion';
 import Page from '../components/Page';
 import { useVisionBoards } from '../hooks/useIndexedDB';
 import { useSyncStatus } from '../hooks/useIndexedDB';
@@ -512,31 +513,45 @@ export default function VisionBoard() {
               items={board?.sections.map(s => s.id) || []}
               strategy={verticalListSortingStrategy}
             >
-              <div
+              <motion.div
                 ref={boardRef}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.3 }}
                 className="relative h-[600px] bg-gradient-to-br from-gray-50 to-white dark:from-gray-800 dark:to-gray-900 p-4"
               >
-                {board?.sections.map((section) => (
-                  <SortableSection
-                    key={section.id}
-                    section={section}
-                    isActive={activeSectionId === section.id}
-                    onClick={() => setActiveSectionId(activeSectionId === section.id ? null : section.id)}
-                    onAddItem={handleAddItem}
-                    onUpdateItem={handleUpdateItem}
-                    onDeleteItem={handleDeleteItem}
-                    onDeleteSection={handleDeleteSection}
-                  />
-                ))}
-                {(!board || board.sections.length === 0) && (
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="text-center text-google-400 dark:text-gray-500">
-                      <p className="text-lg font-medium mb-2">Your vision board is empty</p>
-                      <p className="text-sm">Add sections and items to start visualizing your dreams</p>
-                    </div>
-                  </div>
-                )}
-              </div>
+                <motion.div
+                  initial="initial"
+                  animate="animate"
+                  variants={{ initial: {}, animate: { transition: { staggerChildren: 0.1 } } }}
+                >
+                  {board?.sections.map((section) => (
+                    <motion.div key={section.id} variants={{ initial: { opacity: 0, y: 20 }, animate: { opacity: 1, y: 0 } }}>
+                      <SortableSection
+                        section={section}
+                        isActive={activeSectionId === section.id}
+                        onClick={() => setActiveSectionId(activeSectionId === section.id ? null : section.id)}
+                        onAddItem={handleAddItem}
+                        onUpdateItem={handleUpdateItem}
+                        onDeleteItem={handleDeleteItem}
+                        onDeleteSection={handleDeleteSection}
+                      />
+                    </motion.div>
+                  ))}
+                  {(!board || board.sections.length === 0) && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="absolute inset-0 flex items-center justify-center"
+                    >
+                      <div className="text-center text-google-400 dark:text-gray-500">
+                        <p className="text-lg font-medium mb-2">Your vision board is empty</p>
+                        <p className="text-sm">Add sections and items to start visualizing your dreams</p>
+                      </div>
+                    </motion.div>
+                  )}
+                </motion.div>
+              </motion.div>
             </SortableContext>
           </DndContext>
         </div>
@@ -587,29 +602,49 @@ export default function VisionBoard() {
         )}
 
         {/* Quick Actions */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <a href="/affirmations" className="card hover:shadow-md transition-shadow cursor-pointer">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, delay: 0.2 }}
+          className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+        >
+          <motion.a
+            href="/affirmations"
+            whileHover={{ y: -4, boxShadow: '0 12px 24px rgba(0,0,0,0.15)' }}
+            whileTap={{ scale: 0.98 }}
+            className="card cursor-pointer"
+          >
             <div className="card-body text-center">
               <span className="text-4xl block mb-2">✨</span>
               <h4 className="font-medium text-google-800 dark:text-gray-100">Daily Affirmations</h4>
               <p className="text-sm text-google-400 dark:text-gray-500 mt-1">Set up morning affirmations</p>
             </div>
-          </a>
-          <a href="/gratitude" className="card hover:shadow-md transition-shadow cursor-pointer">
+          </motion.a>
+          <motion.a
+            href="/gratitude"
+            whileHover={{ y: -4, boxShadow: '0 12px 24px rgba(0,0,0,0.15)' }}
+            whileTap={{ scale: 0.98 }}
+            className="card cursor-pointer"
+          >
             <div className="card-body text-center">
               <span className="text-4xl block mb-2">🙏</span>
               <h4 className="font-medium text-google-800 dark:text-gray-100">Gratitude Journal</h4>
               <p className="text-sm text-google-400 dark:text-gray-500 mt-1">Record daily gratitudes</p>
             </div>
-          </a>
-          <a href="/dream-goals" className="card hover:shadow-md transition-shadow cursor-pointer">
+          </motion.a>
+          <motion.a
+            href="/dream-goals"
+            whileHover={{ y: -4, boxShadow: '0 12px 24px rgba(0,0,0,0.15)' }}
+            whileTap={{ scale: 0.98 }}
+            className="card cursor-pointer"
+          >
             <div className="card-body text-center">
               <span className="text-4xl block mb-2">🎯</span>
               <h4 className="font-medium text-google-800 dark:text-gray-100">Dream Goals</h4>
               <p className="text-sm text-google-400 dark:text-gray-500 mt-1">Break down big dreams</p>
             </div>
-          </a>
-        </div>
+          </motion.a>
+        </motion.div>
       </div>
     </Page>
   );
