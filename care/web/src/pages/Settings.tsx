@@ -497,11 +497,13 @@ export default function Settings() {
             </div>
             <div className="card-body space-y-4">
               <div>
-                <label className="block text-sm font-medium text-google-700 dark:text-gray-300 mb-2">Theme</label>
-                <div className="grid grid-cols-3 gap-3">
+                <label className="block text-sm font-medium text-google-700 dark:text-gray-300 mb-2" id="theme-label">Theme</label>
+                <div role="radiogroup" aria-labelledby="theme-label" className="grid grid-cols-3 gap-3">
                   {(['light', 'dark', 'system'] as const).map((t) => (
                     <button
                       key={t}
+                      role="radio"
+                      aria-checked={prefs?.theme === t}
                       onClick={() => handleThemeChange(t)}
                       className={`p-4 rounded-lg border-2 transition-all text-center ${
                         prefs?.theme === t
@@ -509,7 +511,7 @@ export default function Settings() {
                           : 'border-google-200 dark:border-gray-600 hover:border-google-300 dark:hover:border-gray-500'
                       }`}
                     >
-                      <div className="text-2xl mb-1">
+                      <div className="text-2xl mb-1" aria-hidden="true">
                         {t === 'light' ? '☀️' : t === 'dark' ? '🌙' : '💻'}
                       </div>
                       <div className="font-medium text-google-800 dark:text-gray-100 capitalize">{t}</div>
@@ -581,8 +583,9 @@ export default function Settings() {
                   <div className="space-y-4 pt-2 border-t border-google-200 dark:border-gray-600">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-sm font-medium text-google-700 dark:text-gray-300 mb-1">Morning Affirmation</label>
+                        <label htmlFor="affirmation-time" className="block text-sm font-medium text-google-700 dark:text-gray-300 mb-1">Morning Affirmation</label>
                         <input
+                          id="affirmation-time"
                           type="time"
                           value={reminders.affirmationTime}
                           onChange={(e) => updateReminders({ affirmationTime: e.target.value })}
@@ -591,8 +594,9 @@ export default function Settings() {
                         <p className="text-xs text-google-400 dark:text-gray-500 mt-1">Start your day with positivity</p>
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-google-700 dark:text-gray-300 mb-1">Evening Gratitude</label>
+                        <label htmlFor="gratitude-time" className="block text-sm font-medium text-google-700 dark:text-gray-300 mb-1">Evening Gratitude</label>
                         <input
+                          id="gratitude-time"
                           type="time"
                           value={reminders.gratitudeTime}
                           onChange={(e) => updateReminders({ gratitudeTime: e.target.value })}
@@ -621,8 +625,9 @@ export default function Settings() {
           <div className="card-body space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-google-700 dark:text-gray-300 mb-1">Language</label>
+                <label htmlFor="language-select" className="block text-sm font-medium text-google-700 dark:text-gray-300 mb-1">Language</label>
                 <select
+                  id="language-select"
                   value={prefs?.language || 'en'}
                   onChange={(e) => handleLanguageChange(e.target.value)}
                   className="input w-full"
@@ -650,10 +655,10 @@ export default function Settings() {
               Your data is stored locally on your device (IndexedDB). Use the options below to export or import your data.
             </p>
             <div className="flex flex-wrap gap-3">
-              <button className="btn-secondary" onClick={exportAllData}>
+              <button className="btn-secondary" onClick={exportAllData} aria-label="Export all data as JSON file">
                 📤 Export All Data
               </button>
-              <button className="btn-secondary" onClick={() => document.getElementById('import-file')?.click()}>
+              <button className="btn-secondary" onClick={() => document.getElementById('import-file')?.click()} aria-label="Import data from JSON file">
                 📥 Import Data
               </button>
               <input
@@ -662,6 +667,7 @@ export default function Settings() {
                 accept=".json"
                 className="hidden"
                 onChange={handleImport}
+                aria-label="Select JSON file to import"
               />
             </div>
           </div>

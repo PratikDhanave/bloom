@@ -258,37 +258,44 @@ export default function DreamGoals() {
 
         {/* Add/Edit Form */}
         {showForm && (
-          <div className="card">
+          <div className="card" role="dialog" aria-labelledby="dream-goal-form-title" aria-modal="true">
             <div className="card-header flex items-center justify-between">
-              <h3 className="font-medium">{editing ? 'Edit Dream Goal' : 'New Dream Goal'}</h3>
-              <button onClick={cancelForm} className="btn-secondary text-sm">Cancel</button>
+              <h3 id="dream-goal-form-title" className="font-medium">{editing ? 'Edit Dream Goal' : 'New Dream Goal'}</h3>
+              <button onClick={cancelForm} className="btn-secondary text-sm" aria-label="Cancel">Cancel</button>
             </div>
             <div className="card-body space-y-4">
               <div>
-                <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Goal Title</label>
+                <label htmlFor="goal-title" className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Goal Title</label>
                 <input
+                  id="goal-title"
                   type="text"
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   className="input w-full"
                   placeholder="Run a marathon, Buy a home, Start a business..."
                   required
+                  aria-describedby="goal-title-hint"
                 />
+                <span id="goal-title-hint" className="sr-only">Enter your dream goal title</span>
               </div>
               <div>
-                <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Description</label>
+                <label htmlFor="goal-description" className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Description</label>
                 <textarea
+                  id="goal-description"
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   rows={3}
                   className="input w-full"
                   placeholder="Describe your dream in detail..."
+                  aria-describedby="goal-description-hint"
                 />
+                <span id="goal-description-hint" className="sr-only">Enter your dream goal description</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Category</label>
+                  <label htmlFor="goal-category" className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Category</label>
                   <select
+                    id="goal-category"
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                     className="input w-full"
@@ -299,8 +306,9 @@ export default function DreamGoals() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Status</label>
+                  <label htmlFor="goal-status" className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Status</label>
                   <select
+                    id="goal-status"
                     value={formData.status}
                     onChange={(e) => setFormData({ ...formData, status: e.target.value as DreamGoal['status'] })}
                     className="input w-full"
@@ -311,8 +319,9 @@ export default function DreamGoals() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Target Date</label>
+                  <label htmlFor="goal-target-date" className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Target Date</label>
                   <input
+                    id="goal-target-date"
                     type="date"
                     value={formData.targetDate}
                     onChange={(e) => setFormData({ ...formData, targetDate: e.target.value })}

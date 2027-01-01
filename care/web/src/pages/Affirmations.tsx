@@ -140,8 +140,10 @@ export default function Affirmations() {
         {/* Filter Tabs */}
         <div className="card">
           <div className="card-body">
-            <div className="flex flex-wrap gap-2">
+            <div role="tablist" aria-label="Filter affirmations by category" className="flex flex-wrap gap-2">
               <button
+                role="tab"
+                aria-selected={filterCategory === 'all'}
                 onClick={() => setFilterCategory('all')}
                 className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
                   filterCategory === 'all'
@@ -154,6 +156,8 @@ export default function Affirmations() {
               {CATEGORIES.map(cat => (
                 <button
                   key={cat}
+                  role="tab"
+                  aria-selected={filterCategory === cat}
                   onClick={() => setFilterCategory(cat)}
                   className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
                     filterCategory === cat
@@ -170,27 +174,31 @@ export default function Affirmations() {
 
         {/* Add/Edit Form */}
         {showForm && (
-          <div className="card">
+          <div className="card" role="dialog" aria-labelledby="affirmation-form-title" aria-modal="true">
             <div className="card-header flex items-center justify-between">
-              <h3 className="font-medium">{editing ? 'Edit Affirmation' : 'New Affirmation'}</h3>
-              <button onClick={cancelForm} className="btn-secondary text-sm">Cancel</button>
+              <h3 id="affirmation-form-title" className="font-medium">{editing ? 'Edit Affirmation' : 'New Affirmation'}</h3>
+              <button onClick={cancelForm} className="btn-secondary text-sm" aria-label="Cancel">Cancel</button>
             </div>
             <div className="card-body space-y-4">
               <div>
-                <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Affirmation Text</label>
+                <label htmlFor="affirmation-text" className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Affirmation Text</label>
                 <textarea
+                  id="affirmation-text"
                   value={formData.text}
                   onChange={(e) => setFormData({ ...formData, text: e.target.value })}
                   rows={3}
                   className="input w-full"
                   placeholder="I am abundant in every area of my life..."
                   required
+                  aria-describedby="affirmation-text-hint"
                 />
+                <span id="affirmation-text-hint" className="sr-only">Enter your affirmation text</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Category</label>
+                  <label htmlFor="affirmation-category" className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Category</label>
                   <select
+                    id="affirmation-category"
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                     className="input w-full"
@@ -201,15 +209,17 @@ export default function Affirmations() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Schedule (Cron)</label>
+                  <label htmlFor="affirmation-schedule" className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Schedule (Cron)</label>
                   <input
+                    id="affirmation-schedule"
                     type="text"
                     value={formData.schedule}
                     onChange={(e) => setFormData({ ...formData, schedule: e.target.value })}
                     className="input w-full"
                     placeholder="0 7 * * *"
+                    aria-describedby="schedule-hint"
                   />
-                  <p className="text-xs text-google-400 dark:text-gray-500 mt-1">e.g., 0 7 * * * = 7:00 AM daily</p>
+                  <p id="schedule-hint" className="text-xs text-google-400 dark:text-gray-500 mt-1">e.g., 0 7 * * * = 7:00 AM daily</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">

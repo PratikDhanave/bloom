@@ -141,27 +141,31 @@ export default function Gratitude() {
 
         {/* Add/Edit Form */}
         {showForm && (
-          <div className="card">
+          <div className="card" role="dialog" aria-labelledby="gratitude-form-title" aria-modal="true">
             <div className="card-header flex items-center justify-between">
-              <h3 className="font-medium">{editing ? 'Edit Entry' : 'New Gratitude Entry'}</h3>
-              <button onClick={cancelForm} className="btn-secondary text-sm">Cancel</button>
+              <h3 id="gratitude-form-title" className="font-medium">{editing ? 'Edit Entry' : 'New Gratitude Entry'}</h3>
+              <button onClick={cancelForm} className="btn-secondary text-sm" aria-label="Cancel">Cancel</button>
             </div>
             <div className="card-body space-y-4">
               <div>
-                <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">What are you grateful for?</label>
+                <label htmlFor="gratitude-text" className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">What are you grateful for?</label>
                 <textarea
+                  id="gratitude-text"
                   value={formData.text}
                   onChange={(e) => setFormData({ ...formData, text: e.target.value })}
                   rows={4}
                   className="input w-full"
                   placeholder="I'm grateful for the sunshine this morning, my supportive friends, and the opportunity to grow..."
                   required
+                  aria-describedby="gratitude-text-hint"
                 />
+                <span id="gratitude-text-hint" className="sr-only">Enter your gratitude text</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Mood</label>
+                  <label htmlFor="gratitude-mood" className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Mood</label>
                   <select
+                    id="gratitude-mood"
                     value={formData.mood}
                     onChange={(e) => setFormData({ ...formData, mood: e.target.value })}
                     className="input w-full"
@@ -172,8 +176,9 @@ export default function Gratitude() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Date</label>
+                  <label htmlFor="gratitude-date" className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Date</label>
                   <input
+                    id="gratitude-date"
                     type="date"
                     value={formData.date}
                     onChange={(e) => setFormData({ ...formData, date: e.target.value })}
@@ -182,14 +187,16 @@ export default function Gratitude() {
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Media URLs (comma-separated)</label>
+                <label htmlFor="gratitude-media" className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Media URLs (comma-separated)</label>
                 <div className="flex gap-2">
                   <input
+                    id="gratitude-media"
                     type="text"
                     value={formData.mediaUrls}
                     onChange={(e) => setFormData({ ...formData, mediaUrls: e.target.value })}
                     className="input w-full flex-1"
                     placeholder="https://example.com/photo1.jpg, https://example.com/voice-note.mp3"
+                    aria-describedby="media-hint"
                   />
                   <button
                     type="button"
@@ -204,12 +211,12 @@ export default function Gratitude() {
                       }
                     }}
                     className="btn-secondary"
-                    title="Add photo from camera/gallery"
+                    aria-label="Add photo from camera or gallery"
                   >
                     📷 Add Photo
                   </button>
                 </div>
-                <p className="text-xs text-google-400 dark:text-gray-500 mt-1">Photo links, voice note URLs, etc.</p>
+                <p id="media-hint" className="text-xs text-google-400 dark:text-gray-500 mt-1">Photo links, voice note URLs, etc.</p>
               </div>
               <button
                 onClick={async () => {

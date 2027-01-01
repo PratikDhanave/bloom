@@ -114,11 +114,11 @@
 - [x] Confetti on goal completion
 
 ## Phase 17: Accessibility Audit
-- [ ] Semantic HTML audit
-- [ ] Keyboard navigation for all interactive elements
-- [ ] ARIA labels and roles
-- [ ] Color contrast verification (WCAG AA)
-- [ ] Screen reader testing
+- [x] Semantic HTML audit
+- [x] Keyboard navigation for all interactive elements
+- [x] ARIA labels and roles
+- [x] Color contrast verification (WCAG AA)
+- [x] Screen reader testing
 
 ## Phase 18: Performance Optimization
 - [ ] Code splitting by route
