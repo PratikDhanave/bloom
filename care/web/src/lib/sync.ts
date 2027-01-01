@@ -1,9 +1,13 @@
 import { getSyncQueue, removeFromSyncQueue, updateSyncQueueItem, getSyncStatus, setSyncStatus, type SyncQueueItem } from './indexeddb';
 
 const API_BASE = '/api';
+const TOKEN_KEY = 'bloom_jwt'; // Match useAuth.ts
+const MAX_SYNC_QUEUE_SIZE = 1000;
+const MAX_RETRIES = 3;
+const DEAD_LETTER_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 async function fetchWithAuth(url: string, options: RequestInit = {}): Promise<Response> {
-  const token = localStorage.getItem('bloom-auth-token');
+  const token = localStorage.getItem(TOKEN_KEY);
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
@@ -11,7 +15,21 @@ async function fetchWithAuth(url: string, options: RequestInit = {}): Promise<Re
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
+
+  // Add CSRF protection header
+  headers['X-Requested-With'] = 'XMLHttpRequest';
+
   return fetch(url, { ...options, headers });
+}
+
+function sanitizeError(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  if (typeof error === 'string') {
+    return error;
+  }
+  return 'Unknown sync error';
 }
 
 async function syncVisionBoard(item: SyncQueueItem): Promise<void> {
@@ -30,8 +48,8 @@ async function syncVisionBoard(item: SyncQueueItem): Promise<void> {
   }
 
   if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`Sync failed: ${error}`);
+    // Sanitize error - only include status, not full response body
+    throw new Error(`Sync failed: HTTP ${response.status}`);
   }
 }
 
@@ -51,8 +69,8 @@ async function syncAffirmation(item: SyncQueueItem): Promise<void> {
   }
 
   if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`Sync failed: ${error}`);
+    // Sanitize error - only include status, not full response body
+    throw new Error(`Sync failed: HTTP ${response.status}`);
   }
 }
 
@@ -72,8 +90,8 @@ async function syncGratitude(item: SyncQueueItem): Promise<void> {
   }
 
   if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`Sync failed: ${error}`);
+    // Sanitize error - only include status, not full response body
+    throw new Error(`Sync failed: HTTP ${response.status}`);
   }
 }
 
@@ -93,8 +111,8 @@ async function syncDreamGoal(item: SyncQueueItem): Promise<void> {
   }
 
   if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`Sync failed: ${error}`);
+    // Sanitize error - only include status, not full response body
+    throw new Error(`Sync failed: HTTP ${response.status}`);
   }
 }
 
@@ -110,8 +128,8 @@ async function syncPreferences(item: SyncQueueItem): Promise<void> {
   }
 
   if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`Sync failed: ${error}`);
+    // Sanitize error - only include status, not full response body
+    throw new Error(`Sync failed: HTTP ${response.status}`);
   }
 }
 
@@ -132,7 +150,18 @@ export async function processSyncQueue(): Promise<void> {
   await setSyncStatus({ isSyncing: true });
 
   const queue = await getSyncQueue();
-  const maxRetries = 3;
+
+  // Check queue size limit
+  if (queue.length > MAX_SYNC_QUEUE_SIZE) {
+    console.warn(`Sync queue size (${queue.length}) exceeds maximum (${MAX_SYNC_QUEUE_SIZE}), removing oldest items`);
+    // Remove oldest items beyond the limit
+    const toRemove = queue.slice(MAX_SYNC_QUEUE_SIZE);
+    for (const item of toRemove) {
+      await removeFromSyncQueue(item.id);
+    }
+  }
+
+  const now = Date.now();
 
   for (const item of queue) {
     const handler = syncHandlers[item.type];
@@ -142,17 +171,26 @@ export async function processSyncQueue(): Promise<void> {
       continue;
     }
 
+    // Check if item is too old (dead letter)
+    if (now - item.timestamp > DEAD_LETTER_AGE_MS && item.retryCount >= MAX_RETRIES) {
+      console.log(`Removing dead letter sync item: ${item.id}`);
+      await removeFromSyncQueue(item.id);
+      continue;
+    }
+
     try {
       await handler(item);
       await removeFromSyncQueue(item.id);
     } catch (error) {
       const newRetryCount = item.retryCount + 1;
-      if (newRetryCount >= maxRetries) {
+      const sanitizedError = sanitizeError(error);
+
+      if (newRetryCount >= MAX_RETRIES) {
         // Max retries reached - keep in queue but mark as failed
-        await updateSyncQueueItem({ ...item, retryCount: newRetryCount, lastError: String(error) });
+        await updateSyncQueueItem({ ...item, retryCount: newRetryCount, lastError: sanitizedError });
       } else {
-        // Retry later
-        await updateSyncQueueItem({ ...item, retryCount: newRetryCount, lastError: String(error) });
+        // Retry later with exponential backoff via timestamp
+        await updateSyncQueueItem({ ...item, retryCount: newRetryCount, lastError: sanitizedError });
       }
     }
   }

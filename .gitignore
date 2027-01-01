@@ -77,3 +77,4 @@ zarf/keys/*.pem
 .claude/settings.local.json
 .claude/worktrees/
 /bin/
+bloom-care

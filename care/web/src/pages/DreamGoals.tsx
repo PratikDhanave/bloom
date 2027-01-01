@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Page from '../components/Page';
 import { useDreamGoals, useSyncStatus } from '../hooks/useIndexedDB';
+import { useNotifications } from '../hooks/useNotifications';
 
 interface DreamGoalMilestone {
   id: string;
@@ -56,9 +57,35 @@ const categoryColors: Record<string, string> = {
 export default function DreamGoals() {
   const { goals, loading, error, create, update, remove } = useDreamGoals();
   const { status } = useSyncStatus();
+  const { notifyMilestone, notifyGoalComplete } = useNotifications();
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<DreamGoal | null>(null);
   const [expandedGoal, setExpandedGoal] = useState<string | null>(null);
+  const [prevGoals, setPrevGoals] = useState<DreamGoal[]>([]);
+
+  // Track goal/milestone changes for notifications
+  useEffect(() => {
+    if (prevGoals.length > 0) {
+      // Check for newly completed milestones
+      for (const goal of goals) {
+        const prevGoal = prevGoals.find(g => g.id === goal.id);
+        if (prevGoal) {
+          // Check milestones
+          for (const milestone of goal.milestones) {
+            const prevMilestone = prevGoal.milestones.find(m => m.id === milestone.id);
+            if (prevMilestone && !prevMilestone.completed && milestone.completed) {
+              notifyMilestone(goal.title, milestone.title);
+            }
+          }
+          // Check goal completion
+          if (prevGoal.status !== 'completed' && goal.status === 'completed') {
+            notifyGoalComplete(goal.title);
+          }
+        }
+      }
+    }
+    setPrevGoals(goals);
+  }, [goals, notifyMilestone, notifyGoalComplete]);
   const [formData, setFormData] = useState({
     title: '',
     description: '',

@@ -157,6 +157,55 @@ func (s *CredentialStore) ValidateToken(token, secret string) (*User, error) {
 	return u, nil
 }
 
+// GetUserByEmail returns a user by email without verifying password.
+// Returns ErrUserNotFound if the email is not in the store.
+func (s *CredentialStore) GetUserByEmail(email string) (*User, error) {
+	s.mu.RLock()
+	u, ok := s.users[email]
+	s.mu.RUnlock()
+	if !ok {
+		return nil, ErrUserNotFound
+	}
+	// Return a copy without the password hash
+	return &User{
+		ID:    u.ID,
+		Email: u.Email,
+		Role:  u.Role,
+	}, nil
+}
+
+// CreateUser creates a new user with the given email, password, and role.
+// Returns the created user or an error if the email already exists or bcrypt fails.
+func (s *CredentialStore) CreateUser(email, password, role string) (*User, error) {
+	// Check if user already exists
+	if _, ok := s.users[email]; ok {
+		return nil, fmt.Errorf("user with email %s already exists", email)
+	}
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), 12)
+	if err != nil {
+		return nil, fmt.Errorf("hash password: %w", err)
+	}
+
+	u := User{
+		ID:           uuid.New().String(),
+		Email:        email,
+		Role:         role,
+		PasswordHash: string(hash),
+	}
+
+	s.mu.Lock()
+	s.users[email] = u
+	s.mu.Unlock()
+
+	// Return user without password hash
+	return &User{
+		ID:    u.ID,
+		Email: u.Email,
+		Role:  u.Role,
+	}, nil
+}
+
 // JWTSecret returns the active HS256 secret: BLOOM_JWT_SECRET env var if
 // set, otherwise DefaultJWTSecret.
 func JWTSecret() string {

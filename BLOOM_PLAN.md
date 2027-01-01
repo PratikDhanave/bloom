@@ -82,27 +82,21 @@
 - [x] Handle conflict resolution
 
 ## Phase 12: Authentication & User Management
-- [ ] Simplify auth for single-user local-first app
-- [ ] Remove JWT complexity (keep for API if needed)
-- [ ] Add user onboarding flow
-- [ ] Store user preferences locally
-
-## Phase 12: Authentication & User Management
-- [ ] Simplify auth for single-user local-first app
-- [ ] Remove JWT complexity (keep for API if needed)
-- [ ] Add user onboarding flow
-- [ ] Store user preferences locally
+- [x] Simplify auth for single-user local-first app
+- [x] Remove JWT complexity (keep for API if needed)
+- [x] Add user onboarding flow
+- [x] Store user preferences locally
 
 ## Phase 13: Daily Reminders & Notifications
-- [ ] Implement browser notification API
-- [ ] Add service worker for background reminders
-- [ ] Schedule daily affirmations from user preferences
-- [ ] Gratitude journal evening reminder
-- [ ] Dream goal milestone notifications
+- [x] Implement browser notification API
+- [x] Add service worker for background reminders
+- [x] Schedule daily affirmations from user preferences
+- [x] Gratitude journal evening reminder
+- [x] Dream goal milestone notifications
 
 ## Phase 14: Data Export/Import
-- [ ] Export all data as JSON
-- [ ] Import from JSON backup
+- [x] Export all data as JSON
+- [x] Import from JSON backup (with validation)
 - [ ] Export vision board as image (html2canvas)
 - [ ] Print-friendly views
 

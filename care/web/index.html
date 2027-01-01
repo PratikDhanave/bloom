@@ -3,11 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.json" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#4285f4" />
+    <meta name="description" content="Bloom - Manifestation App for vision boards, affirmations, gratitude, and dream goals" />
     <title>Bloom — Manifestation App</title>
   </head>
   <body class="bg-google-50">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      // Register service worker
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').then(
+            (reg) => console.log('SW registered:', reg.scope),
+            (err) => console.log('SW registration failed:', err)
+          );
+        });
+      }
+    </script>
   </body>
 </html>

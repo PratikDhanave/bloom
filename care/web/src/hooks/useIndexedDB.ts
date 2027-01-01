@@ -19,8 +19,16 @@ import {
   type SyncStatus,
   type SyncQueueItem,
 } from '../lib/indexeddb';
+import { getCurrentUser } from './useAuth';
 
-const DEFAULT_USER_ID = 'local-user';
+// Get user ID from auth token, fallback to local-user
+function getUserId(): string {
+  const user = getCurrentUser();
+  if (user?.email) {
+    return user.email;
+  }
+  return 'local-user';
+}
 
 export function useVisionBoards() {
   const [boards, setBoards] = useState<VisionBoard[]>([]);
@@ -30,7 +38,8 @@ export function useVisionBoards() {
   const load = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await getAll<VisionBoard>('visionBoards', DEFAULT_USER_ID);
+      const userId = getUserId();
+      const data = await getAll<VisionBoard>('visionBoards', userId);
       setBoards(data);
       setError(null);
     } catch (e) {
@@ -46,8 +55,10 @@ export function useVisionBoards() {
 
   const create = useCallback(async (board: Omit<VisionBoard, 'id' | 'createdAt' | 'updatedAt'>) => {
     const now = new Date().toISOString();
+    const userId = getUserId();
     const newBoard: VisionBoard = {
       ...board,
+      userId,
       id: `vb-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
       createdAt: now,
       updatedAt: now,
@@ -58,12 +69,23 @@ export function useVisionBoards() {
   }, []);
 
   const update = useCallback(async (board: VisionBoard) => {
+    const userId = getUserId();
+    if (board.userId !== userId) {
+      throw new Error('Unauthorized: cannot update another user\'s board');
+    }
     const updated = { ...board, updatedAt: new Date().toISOString() };
     await put('visionBoards', updated);
     setBoards(prev => prev.map(b => b.id === board.id ? updated : b));
   }, []);
 
   const remove = useCallback(async (id: string) => {
+    // First verify ownership
+    const db = await getDB();
+    const board = await db.get('visionBoards', id);
+    const userId = getUserId();
+    if (board && board.userId !== userId) {
+      throw new Error('Unauthorized: cannot delete another user\'s board');
+    }
     await del('visionBoards', id);
     setBoards(prev => prev.filter(b => b.id !== id));
   }, []);
@@ -79,7 +101,8 @@ export function useAffirmations() {
   const load = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await getAll<Affirmation>('affirmations', DEFAULT_USER_ID);
+      const userId = getUserId();
+      const data = await getAll<Affirmation>('affirmations', userId);
       setAffirmations(data);
       setError(null);
     } catch (e) {
@@ -95,8 +118,10 @@ export function useAffirmations() {
 
   const create = useCallback(async (aff: Omit<Affirmation, 'id' | 'createdAt' | 'updatedAt'>) => {
     const now = new Date().toISOString();
+    const userId = getUserId();
     const newAff: Affirmation = {
       ...aff,
+      userId,
       id: `aff-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
       createdAt: now,
       updatedAt: now,
@@ -107,12 +132,22 @@ export function useAffirmations() {
   }, []);
 
   const update = useCallback(async (aff: Affirmation) => {
+    const userId = getUserId();
+    if (aff.userId !== userId) {
+      throw new Error('Unauthorized: cannot update another user\'s affirmation');
+    }
     const updated = { ...aff, updatedAt: new Date().toISOString() };
     await put('affirmations', updated);
     setAffirmations(prev => prev.map(a => a.id === aff.id ? updated : a));
   }, []);
 
   const remove = useCallback(async (id: string) => {
+    const db = await getDB();
+    const aff = await db.get('affirmations', id);
+    const userId = getUserId();
+    if (aff && aff.userId !== userId) {
+      throw new Error('Unauthorized: cannot delete another user\'s affirmation');
+    }
     await del('affirmations', id);
     setAffirmations(prev => prev.filter(a => a.id !== id));
   }, []);
@@ -128,7 +163,8 @@ export function useGratitude() {
   const load = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await getAll<GratitudeEntry>('gratitude', DEFAULT_USER_ID);
+      const userId = getUserId();
+      const data = await getAll<GratitudeEntry>('gratitude', userId);
       setEntries(data.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()));
       setError(null);
     } catch (e) {
@@ -144,8 +180,10 @@ export function useGratitude() {
 
   const create = useCallback(async (entry: Omit<GratitudeEntry, 'id' | 'createdAt' | 'updatedAt'>) => {
     const now = new Date().toISOString();
+    const userId = getUserId();
     const newEntry: GratitudeEntry = {
       ...entry,
+      userId,
       id: `grat-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
       createdAt: now,
       updatedAt: now,
@@ -156,12 +194,22 @@ export function useGratitude() {
   }, []);
 
   const update = useCallback(async (entry: GratitudeEntry) => {
+    const userId = getUserId();
+    if (entry.userId !== userId) {
+      throw new Error('Unauthorized: cannot update another user\'s entry');
+    }
     const updated = { ...entry, updatedAt: new Date().toISOString() };
     await put('gratitude', updated);
     setEntries(prev => prev.map(e => e.id === entry.id ? updated : e));
   }, []);
 
   const remove = useCallback(async (id: string) => {
+    const db = await getDB();
+    const entry = await db.get('gratitude', id);
+    const userId = getUserId();
+    if (entry && entry.userId !== userId) {
+      throw new Error('Unauthorized: cannot delete another user\'s entry');
+    }
     await del('gratitude', id);
     setEntries(prev => prev.filter(e => e.id !== id));
   }, []);
@@ -177,7 +225,8 @@ export function useDreamGoals() {
   const load = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await getAll<DreamGoal>('dreamGoals', DEFAULT_USER_ID);
+      const userId = getUserId();
+      const data = await getAll<DreamGoal>('dreamGoals', userId);
       setGoals(data);
       setError(null);
     } catch (e) {
@@ -193,8 +242,10 @@ export function useDreamGoals() {
 
   const create = useCallback(async (goal: Omit<DreamGoal, 'id' | 'createdAt' | 'updatedAt'>) => {
     const now = new Date().toISOString();
+    const userId = getUserId();
     const newGoal: DreamGoal = {
       ...goal,
+      userId,
       id: `dg-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
       createdAt: now,
       updatedAt: now,
@@ -205,12 +256,22 @@ export function useDreamGoals() {
   }, []);
 
   const update = useCallback(async (goal: DreamGoal) => {
+    const userId = getUserId();
+    if (goal.userId !== userId) {
+      throw new Error('Unauthorized: cannot update another user\'s goal');
+    }
     const updated = { ...goal, updatedAt: new Date().toISOString() };
     await put('dreamGoals', updated);
     setGoals(prev => prev.map(g => g.id === goal.id ? updated : g));
   }, []);
 
   const remove = useCallback(async (id: string) => {
+    const db = await getDB();
+    const goal = await db.get('dreamGoals', id);
+    const userId = getUserId();
+    if (goal && goal.userId !== userId) {
+      throw new Error('Unauthorized: cannot delete another user\'s goal');
+    }
     await del('dreamGoals', id);
     setGoals(prev => prev.filter(g => g.id !== id));
   }, []);
@@ -226,14 +287,15 @@ export function usePreferences() {
   const load = useCallback(async () => {
     try {
       setLoading(true);
+      const userId = getUserId();
       const db = await getDB();
-      const data = await db.get('preferences', DEFAULT_USER_ID);
+      const data = await db.get('preferences', userId);
       if (data) {
         setPrefs(data);
       } else {
         // Default preferences
         const defaults: UserPreferences = {
-          userId: DEFAULT_USER_ID,
+          userId,
           theme: 'system',
           notificationsEnabled: true,
           reminderTime: '09:00',
@@ -259,6 +321,10 @@ export function usePreferences() {
 
   const update = useCallback(async (updates: Partial<UserPreferences>) => {
     if (!prefs) return;
+    const userId = getUserId();
+    if (prefs.userId !== userId) {
+      throw new Error('Unauthorized: cannot update another user\'s preferences');
+    }
     const updated = { ...prefs, ...updates, updatedAt: new Date().toISOString() };
     const db = await getDB();
     await db.put('preferences', updated);

@@ -22,6 +22,9 @@ func main() {
 
 	logger := observability.NewStdLogger()
 
+	// Local-first mode: run without auth for single-user on-device use
+	localFirst := isLocalFirst()
+
 	// Bloom store: use SQLite if BLOOM_DB_DSN is set, otherwise in-memory
 	var bloomStore bloom.Store
 	if dsn := os.Getenv("BLOOM_DB_DSN"); dsn != "" {
@@ -49,12 +52,21 @@ func main() {
 	// Prometheus scrape endpoint.
 	mux.Handle("GET /metrics", observability.PrometheusHandler())
 
+	// Helper to get user ID from context (falls back to local-user)
+	getUserID := func(r *http.Request) string {
+		if u := userFromContext(r.Context()); u != nil {
+			return u.ID
+		}
+		return "local-user"
+	}
+
 	// Vision Board API endpoints
 	mux.HandleFunc("/api/vision-boards", func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
+		userID := getUserID(r)
 		switch r.Method {
 		case http.MethodGet:
-			boards, err := bloomStore.ListVisionBoards(ctx, "user-1")
+			boards, err := bloomStore.ListVisionBoards(ctx, userID)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
@@ -66,7 +78,7 @@ func main() {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
 			}
-			board.UserID = "user-1"
+			board.UserID = userID
 			if board.ID == "" {
 				board = *bloom.NewVisionBoard(board.UserID, board.Name)
 			}
@@ -95,7 +107,7 @@ func main() {
 				return
 			}
 			board.ID = id
-			board.UserID = "user-1"
+			board.UserID = getUserID(r)
 			if err := bloomStore.UpdateVisionBoard(ctx, &board); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
@@ -113,10 +125,11 @@ func main() {
 	// Affirmations API
 	mux.HandleFunc("/api/affirmations", func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
+		userID := getUserID(r)
 		switch r.Method {
 		case http.MethodGet:
 			activeOnly := r.URL.Query().Get("active") == "true"
-			affs, err := bloomStore.ListAffirmations(ctx, "user-1", activeOnly)
+			affs, err := bloomStore.ListAffirmations(ctx, userID, activeOnly)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
@@ -128,7 +141,7 @@ func main() {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
 			}
-			a.UserID = "user-1"
+			a.UserID = userID
 			if a.ID == "" {
 				a = *bloom.NewAffirmation(a.UserID, a.Text, a.Category, a.Schedule)
 			}
@@ -142,6 +155,7 @@ func main() {
 	mux.HandleFunc("/api/affirmations/{id}", func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		id := r.PathValue("id")
+		userID := getUserID(r)
 		switch r.Method {
 		case http.MethodGet:
 			a, err := bloomStore.GetAffirmation(ctx, id)
@@ -157,7 +171,7 @@ func main() {
 				return
 			}
 			a.ID = id
-			a.UserID = "user-1"
+			a.UserID = userID
 			if err := bloomStore.UpdateAffirmation(ctx, &a); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
@@ -175,6 +189,7 @@ func main() {
 	// Gratitude Entries API
 	mux.HandleFunc("/api/gratitude", func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
+		userID := getUserID(r)
 		switch r.Method {
 		case http.MethodGet:
 			limit := 50
@@ -185,7 +200,7 @@ func main() {
 			if v := r.URL.Query().Get("offset"); v != "" {
 				fmt.Sscanf(v, "%d", &offset)
 			}
-			entries, err := bloomStore.ListGratitudeEntries(ctx, "user-1", limit, offset)
+			entries, err := bloomStore.ListGratitudeEntries(ctx, userID, limit, offset)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
@@ -197,7 +212,7 @@ func main() {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
 			}
-			e.UserID = "user-1"
+			e.UserID = userID
 			if e.ID == "" {
 				e = *bloom.NewGratitudeEntry(e.UserID, e.Text, e.Tags)
 			}
@@ -231,10 +246,11 @@ func main() {
 	// Dream Goals API
 	mux.HandleFunc("/api/dream-goals", func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
+		userID := getUserID(r)
 		switch r.Method {
 		case http.MethodGet:
 			status := bloom.GoalStatus(r.URL.Query().Get("status"))
-			goals, err := bloomStore.ListDreamGoals(ctx, "user-1", status)
+			goals, err := bloomStore.ListDreamGoals(ctx, userID, status)
 			if err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
@@ -246,7 +262,7 @@ func main() {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
 			}
-			g.UserID = "user-1"
+			g.UserID = userID
 			if g.ID == "" {
 				g = *bloom.NewDreamGoal(g.UserID, g.Title, g.Description, g.Category)
 			}
@@ -275,7 +291,7 @@ func main() {
 				return
 			}
 			g.ID = id
-			g.UserID = "user-1"
+			g.UserID = getUserID(r)
 			if err := bloomStore.UpdateDreamGoal(ctx, &g); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
@@ -293,9 +309,10 @@ func main() {
 	// User Preferences API
 	mux.HandleFunc("/api/preferences", func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
+		userID := getUserID(r)
 		switch r.Method {
 		case http.MethodGet:
-			prefs, err := bloomStore.GetUserPreferences(ctx, "user-1")
+			prefs, err := bloomStore.GetUserPreferences(ctx, userID)
 			if err != nil {
 				http.Error(w, "not found", http.StatusNotFound)
 				return
@@ -307,7 +324,7 @@ func main() {
 				http.Error(w, err.Error(), http.StatusBadRequest)
 				return
 			}
-			prefs.UserID = "user-1"
+			prefs.UserID = userID
 			if err := bloomStore.UpsertUserPreferences(ctx, &prefs); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
@@ -316,23 +333,21 @@ func main() {
 		}
 	})
 
-	// JWT auth (demo / self-hosted path). Seed the credential store with the
-	// illustrative user (user@bloom.app/bloom123), mount the
-	// /api/auth/* endpoints, and gate every other /api/* route behind a Bearer
-	// token via authMiddleware in the handler chain below. POST /api/auth/login,
-	// /healthz and /readyz stay public.
+	// Auth setup: in local-first mode, use simplified auth; otherwise use JWT
 	authStore := auth.NewCredentialStore()
-	// Seed an email-format demo credential that matches the login form's
-	// placeholder (the form input is type=email). Guarded by BLOOM_DEMO_USERS so
-	// a non-demo deployment seeds no well-known passwords.
-	if demoUsersEnabled() {
+	authSecret := auth.JWTSecret()
+
+	if localFirst {
+		log.Printf("[care] Running in LOCAL-FIRST mode (BLOOM_LOCAL_FIRST=true) — simplified auth enabled")
+		// In local-first mode, we don't seed demo users; the local user is auto-created
+	} else if demoUsersEnabled() {
 		_ = authStore.AddUser("user@bloom.app", "bloom123", auth.RoleClinician)
 		log.Printf("[care] ⚠️  SECURITY: seeded demo login user@bloom.app with a well-known password. This is a research/demo build — set BLOOM_DEMO_USERS=0 for any non-demo deployment (and wire your own credential store).")
 	} else {
 		log.Printf("[care] BLOOM_DEMO_USERS disabled — no demo credentials seeded; the console has no login until you add users.")
 	}
-	authSecret := auth.JWTSecret()
-	(&authServer{store: authStore, secret: authSecret}).mountAuth(mux)
+
+	(&authServer{store: authStore, secret: authSecret, localFirst: localFirst}).mountAuth(mux)
 
 	// /api/* routes + SSE + go:embed SPA for the Bloom console.
 	if h, ok := spaHandler(); ok {
@@ -357,7 +372,7 @@ func main() {
 	//      to set the global TracerProvider).
 	handler := observability.TraceHandler(
 		observability.PromMiddleware(
-			authMiddleware(authStore, authSecret)(mux),
+			authMiddleware(authStore, authSecret, localFirst)(mux),
 		),
 		"bloom-care",
 	)
@@ -386,6 +401,17 @@ func demoUsersEnabled() bool {
 		return false
 	default:
 		return true
+	}
+}
+
+// isLocalFirst reports whether Bloom is running in local-first mode.
+// In this mode, auth is simplified and a default local user is used.
+func isLocalFirst() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("BLOOM_LOCAL_FIRST"))) {
+	case "1", "true", "yes":
+		return true
+	default:
+		return false
 	}
 }
 

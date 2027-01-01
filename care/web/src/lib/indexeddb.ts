@@ -150,48 +150,50 @@ const DB_NAME = 'bloom-db';
 const DB_VERSION = 1;
 
 let dbInstance: IDBPDatabase<BloomDBSchema> | null = null;
+let dbPromise: Promise<IDBPDatabase<BloomDBSchema>> | null = null;
 
 export async function getDB(): Promise<IDBPDatabase<BloomDBSchema>> {
   if (dbInstance) return dbInstance;
+  if (!dbPromise) {
+    dbPromise = openDB<BloomDBSchema>(DB_NAME, DB_VERSION, {
+      upgrade(db) {
+        // Vision Boards
+        const vbStore = db.createObjectStore('visionBoards', { keyPath: 'id' });
+        vbStore.createIndex('by-user', 'userId');
+        vbStore.createIndex('by-updated', 'updatedAt');
 
-  dbInstance = await openDB<BloomDBSchema>(DB_NAME, DB_VERSION, {
-    upgrade(db) {
-      // Vision Boards
-      const vbStore = db.createObjectStore('visionBoards', { keyPath: 'id' });
-      vbStore.createIndex('by-user', 'userId');
-      vbStore.createIndex('by-updated', 'updatedAt');
+        // Affirmations
+        const affStore = db.createObjectStore('affirmations', { keyPath: 'id' });
+        affStore.createIndex('by-user', 'userId');
+        affStore.createIndex('by-category', 'category');
+        affStore.createIndex('by-updated', 'updatedAt');
 
-      // Affirmations
-      const affStore = db.createObjectStore('affirmations', { keyPath: 'id' });
-      affStore.createIndex('by-user', 'userId');
-      affStore.createIndex('by-category', 'category');
-      affStore.createIndex('by-updated', 'updatedAt');
+        // Gratitude
+        const gratStore = db.createObjectStore('gratitude', { keyPath: 'id' });
+        gratStore.createIndex('by-user', 'userId');
+        gratStore.createIndex('by-date', 'date');
+        gratStore.createIndex('by-updated', 'updatedAt');
 
-      // Gratitude
-      const gratStore = db.createObjectStore('gratitude', { keyPath: 'id' });
-      gratStore.createIndex('by-user', 'userId');
-      gratStore.createIndex('by-date', 'date');
-      gratStore.createIndex('by-updated', 'updatedAt');
+        // Dream Goals
+        const dgStore = db.createObjectStore('dreamGoals', { keyPath: 'id' });
+        dgStore.createIndex('by-user', 'userId');
+        dgStore.createIndex('by-status', 'status');
+        dgStore.createIndex('by-updated', 'updatedAt');
 
-      // Dream Goals
-      const dgStore = db.createObjectStore('dreamGoals', { keyPath: 'id' });
-      dgStore.createIndex('by-user', 'userId');
-      dgStore.createIndex('by-status', 'status');
-      dgStore.createIndex('by-updated', 'updatedAt');
+        // Preferences
+        db.createObjectStore('preferences', { keyPath: 'userId' });
 
-      // Preferences
-      db.createObjectStore('preferences', { keyPath: 'userId' });
+        // Sync Queue
+        const syncStore = db.createObjectStore('syncQueue', { keyPath: 'id' });
+        syncStore.createIndex('by-type', 'type');
+        syncStore.createIndex('by-timestamp', 'timestamp');
 
-      // Sync Queue
-      const syncStore = db.createObjectStore('syncQueue', { keyPath: 'id' });
-      syncStore.createIndex('by-type', 'type');
-      syncStore.createIndex('by-timestamp', 'timestamp');
-
-      // Sync Status
-      db.createObjectStore('syncStatus', { keyPath: 'id' });
-    },
-  });
-
+        // Sync Status
+        db.createObjectStore('syncStatus', { keyPath: 'id' });
+      },
+    });
+  }
+  dbInstance = await dbPromise;
   return dbInstance;
 }
 
