@@ -1,0 +1,11 @@
+{
+  "case_id": "demo-case-pe-001",
+  "chief_complaint": "Acute shortness of breath and pleuritic chest pain",
+  "hpi": "47-year-old on day 5 post knee replacement; sudden dyspnea, tachycardia, right-sided pleuritic chest pain",
+  "demographics": "47M",
+  "vitals": "T 37.1°C, HR 116, RR 24, SpO2 90% on room air, BP 128/82",
+  "gold_diagnosis": "pulmonary_embolism",
+  "condition": "pe",
+  "max_cost_usd": 1200,
+  "notes": "Synthetic teaching case (PE / vascular). Post-surgical immobilisation + tachycardia + hypoxaemia; Wells criteria high probability. Workup: CT-PA (gold standard), D-dimer, troponin, BNP, ECG (S1Q3T3). Not derived from any real patient data."
+}

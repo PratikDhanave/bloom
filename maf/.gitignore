@@ -1,0 +1,6 @@
+bin/
+*.out
+.env
+
+# session memory log (like bodhyanga/session.md)
+memory.md
