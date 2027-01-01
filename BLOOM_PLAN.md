@@ -13,66 +13,66 @@
 ---
 
 ## Phase 1: Brand & Configuration Migration
-- [ ] Update go.mod module name from bodhyanga to bloom
-- [ ] Update all import paths from github.com/PratikDhanave/bodhyanga to github.com/PratikDhanave/bloom
-- [ ] Rename BODHYANGA_* env vars to BLOOM_* in care/main.go
-- [ ] Update CLAUDE.md to reflect Bloom manifestation app
-- [ ] Update README.md for Bloom
+- [x] Update go.mod module name from bodhyanga to bloom
+- [x] Update all import paths from github.com/PratikDhanave/bodhyanga to github.com/PratikDhanave/bloom
+- [x] Rename BODHYANGA_* env vars to BLOOM_* in care/main.go
+- [x] Update CLAUDE.md to reflect Bloom manifestation app
+- [x] Update README.md for Bloom
 
 ## Phase 2: Complete Google Palette Migration (Frontend)
-- [ ] Rename `bodhyanga` color namespace to `google` in tailwind.config.js (neutral scale)
-- [ ] Replace all ~209 `bodhyanga-*` color references with `google-*` equivalents
-- [ ] Update Layout.tsx localStorage key from `bodhyanga-dark` to `bloom-dark`
-- [ ] Update VisionBoard.tsx hardcoded colors to use Tailwind tokens
-- [ ] Verify dark mode works correctly with new palette
+- [x] Rename `bodhyanga` color namespace to `google` in tailwind.config.js (neutral scale)
+- [x] Replace all ~209 `bodhyanga-*` color references with `google-*` equivalents
+- [x] Update Layout.tsx localStorage key from `bodhyanga-dark` to `bloom-dark`
+- [x] Update VisionBoard.tsx hardcoded colors to use Tailwind tokens
+- [x] Verify dark mode works correctly with new palette
 
 ## Phase 3: Remove Medical Agents & Code
-- [ ] Remove medical agent registrations from care/main.go (IntakeAgent, RPMMonitorAgent, DiagnosticSupervisor, etc.)
-- [ ] Remove medical-specific API endpoints (/patients, /cdm, /tcm, /panel, /pre_visit, /inbox, /refill, /priorauth, /adt, /hl7, /rpm, /fhir)
-- [ ] Remove medical imports from care/main.go
-- [ ] Keep only Bloom API endpoints + health/readyz/metrics + auth + SPA serving
+- [x] Remove medical agent registrations from care/main.go (IntakeAgent, RPMMonitorAgent, DiagnosticSupervisor, etc.)
+- [x] Remove medical-specific API endpoints (/patients, /cdm, /tcm, /panel, /pre_visit, /inbox, /refill, /priorauth, /adt, /hl7, /rpm, /fhir)
+- [x] Remove medical imports from care/main.go
+- [x] Keep only Bloom API endpoints + health/readyz/metrics + auth + SPA serving
 
 ## Phase 4: Fix maf Submodule
-- [ ] Update maf/go.mod replace directives to point to bloom module
-- [ ] Verify maf builds with bloom module
+- [x] Update maf/go.mod replace directives to point to bloom module
+- [x] Verify maf builds with bloom module
 
 ## Phase 5: Create Affirmations Frontend Page
-- [ ] Create /src/pages/Affirmations.tsx with full CRUD UI
-- [ ] Add route /affirmations in App.tsx
-- [ ] Add navigation link in Layout.tsx
-- [ ] Include category filtering, scheduling, active/inactive toggle
+- [x] Create /src/pages/Affirmations.tsx with full CRUD UI
+- [x] Add route /affirmations in App.tsx
+- [x] Add navigation link in Layout.tsx
+- [x] Include category filtering, scheduling, active/inactive toggle
 
 ## Phase 6: Create Gratitude Journal Frontend Page
-- [ ] Create /src/pages/Gratitude.tsx with full CRUD UI
-- [ ] Add route /gratitude in App.tsx
-- [ ] Add navigation link in Layout.tsx
-- [ ] Include mood tags, media upload placeholder, pagination
+- [x] Create /src/pages/Gratitude.tsx with full CRUD UI
+- [x] Add route /gratitude in App.tsx
+- [x] Add navigation link in Layout.tsx
+- [x] Include mood tags, media upload placeholder, pagination
 
 ## Phase 7: Create Dream Goals Frontend Page
-- [ ] Create /src/pages/DreamGoals.tsx with full CRUD UI
-- [ ] Add route /dream-goals in App.tsx
-- [ ] Add navigation link in Layout.tsx
-- [ ] Include status tracking (active/paused/completed/archived), milestones, target dates
+- [x] Create /src/pages/DreamGoals.tsx with full CRUD UI
+- [x] Add route /dream-goals in App.tsx
+- [x] Add navigation link in Layout.tsx
+- [x] Include status tracking (active/paused/completed/archived), milestones, target dates
 
 ## Phase 8: Create User Preferences/Settings Page
-- [ ] Create /src/pages/Settings.tsx
-- [ ] Add route /settings in App.tsx
-- [ ] Add navigation link in Layout.tsx
-- [ ] Theme toggle, notification preferences, reminder time, language
+- [x] Create /src/pages/Settings.tsx
+- [x] Add route /settings in App.tsx
+- [x] Add navigation link in Layout.tsx
+- [x] Theme toggle, notification preferences, reminder time, language
 
 ## Phase 9: Enhanced Vision Board Features
-- [ ] Add drag-and-drop item reordering within sections
-- [ ] Add image upload (local file → base64 or placeholder)
-- [ ] Add section management (add/remove/reorder sections)
-- [ ] Connect to real API (remove mock fallback)
-- [ ] Add board save/load persistence
+- [x] Add drag-and-drop item reordering within sections (via @dnd-kit)
+- [x] Add image upload (local file → base64 or placeholder)
+- [x] Add section management (add/remove/reorder sections)
+- [x] Connect to real API (remove mock fallback)
+- [x] Add board save/load persistence
 
 ## Phase 10: Local-First Persistence (SQLite)
-- [ ] Add SQLite database via modernc.org/sqlite
-- [ ] Implement Store interface with SQLite backend
-- [ ] Add database migrations
-- [ ] Configure BLOOM_DB_DSN environment variable
-- [ ] Update care/main.go to use SQLite store when DSN set
+- [x] Add SQLite database via modernc.org/sqlite
+- [x] Implement Store interface with SQLite backend
+- [x] Add database migrations (schema in initSchema)
+- [x] Configure BLOOM_DB_DSN environment variable
+- [x] Update care/main.go to use SQLite store when DSN set
 
 ## Phase 11: IndexedDB Frontend Persistence (Offline-First)
 - [ ] Add idb library for IndexedDB

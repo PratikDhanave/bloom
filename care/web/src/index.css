@@ -1,0 +1,79 @@
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply text-google-500 antialiased bg-white;
+    font-family: 'Roboto', 'Google Sans', 'Helvetica Neue', Arial, sans-serif;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  .dark body {
+    @apply text-gray-300 bg-gray-50;
+  }
+  code, pre {
+    @apply font-mono text-sm;
+  }
+}
+
+@layer components {
+  .card {
+    @apply bg-white rounded-xl border border-google-200 shadow-sm
+           dark:bg-gray-100 dark:border-gray-200;
+  }
+  .card-header {
+    @apply px-4 py-3 border-b border-google-200 font-medium text-google-500
+           dark:border-gray-200 dark:text-gray-700;
+  }
+  .card-body {
+    @apply p-4;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center px-4 py-2 rounded-md text-sm font-medium
+           bg-google-500 text-white hover:bg-google-600 disabled:bg-google-200
+           disabled:text-google-400 disabled:cursor-not-allowed focus:ring-2
+           focus:ring-google-500 focus:ring-offset-2;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center px-4 py-2 rounded-md text-sm font-medium
+           bg-white border border-google-300 text-google-700 hover:bg-google-50
+           dark:bg-gray-200 dark:border-gray-300 dark:text-gray-800 dark:hover:bg-gray-100
+           focus:ring-2 focus:ring-google-500 focus:ring-offset-2;
+  }
+  .badge {
+    @apply inline-block px-2.5 py-0.5 text-xs font-medium rounded-full;
+  }
+  .badge-pending { @apply bg-googleWarning-100 text-googleWarning-800; }
+  .badge-approved { @apply bg-googleSuccess-100 text-googleSuccess-800; }
+  .badge-rejected { @apply bg-googleDanger-100 text-googleDanger-800; }
+  .badge-urgent { @apply bg-googleDanger-100 text-googleDanger-800; }
+  .badge-normal { @apply bg-google-100 text-google-800; }
+  .badge-done { @apply bg-googleSuccess-100 text-googleSuccess-800; }
+  .nav-link {
+    @apply block px-3 py-2 rounded-md text-sm font-medium text-google-600
+           hover:bg-google-100 hover:text-google-800
+           dark:text-gray-400 dark:hover:bg-gray-200 dark:hover:text-gray-700;
+  }
+  .nav-link-active {
+    @apply bg-google-500 text-white hover:bg-google-600
+           dark:bg-google-500 dark:hover:bg-google-600;
+  }
+}
+
+@layer utilities {
+  .animate-slide-in {
+    animation: slideIn 0.3s ease-out;
+  }
+  @keyframes slideIn {
+    from {
+      opacity: 0;
+      transform: translateX(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+}

@@ -1,0 +1,18 @@
+export default {
+  'app.name': 'Bloom',
+  'app.tagline': "Application de Manifestation",
+  'nav.vision_board': 'Tableau de Vision',
+  'nav.affirmations': 'Affirmations',
+  'nav.gratitude': 'Gratitude',
+  'nav.dream_goals': 'Objectifs de Rêve',
+  'nav.settings': 'Paramètres',
+  'nav.about': 'À propos',
+  'common.save': 'Enregistrer',
+  'common.cancel': 'Annuler',
+  'common.delete': 'Supprimer',
+  'common.edit': 'Modifier',
+  'common.add': 'Ajouter',
+  'common.close': 'Fermer',
+  'common.loading': 'Chargement…',
+  'common.error': 'Erreur',
+} as const;

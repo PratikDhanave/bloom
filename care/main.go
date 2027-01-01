@@ -22,8 +22,19 @@ func main() {
 
 	logger := observability.NewStdLogger()
 
-	// Bloom in-memory store (replace with SQLite in Phase 10)
-	bloomStore := bloom.NewInMemoryStore()
+	// Bloom store: use SQLite if BLOOM_DB_DSN is set, otherwise in-memory
+	var bloomStore bloom.Store
+	if dsn := os.Getenv("BLOOM_DB_DSN"); dsn != "" {
+		sqliteStore, err := bloom.NewSQLiteStore(dsn)
+		if err != nil {
+			log.Fatalf("failed to initialize SQLite store: %v", err)
+		}
+		bloomStore = sqliteStore
+		logger.Printf("Bloom using SQLite store: %s", dsn)
+	} else {
+		bloomStore = bloom.NewInMemoryStore()
+		logger.Printf("Bloom using in-memory store (set BLOOM_DB_DSN for SQLite persistence)")
+	}
 
 	mux := http.NewServeMux()
 
