@@ -75,11 +75,17 @@
 - [x] Update care/main.go to use SQLite store when DSN set
 
 ## Phase 11: IndexedDB Frontend Persistence (Offline-First)
-- [ ] Add idb library for IndexedDB
-- [ ] Create local sync layer for all 4 domains
-- [ ] Implement optimistic UI updates
-- [ ] Add sync status indicators
-- [ ] Handle conflict resolution
+- [x] Add idb library for IndexedDB
+- [x] Create local sync layer for all 4 domains
+- [x] Implement optimistic UI updates
+- [x] Add sync status indicators
+- [x] Handle conflict resolution
+
+## Phase 12: Authentication & User Management
+- [ ] Simplify auth for single-user local-first app
+- [ ] Remove JWT complexity (keep for API if needed)
+- [ ] Add user onboarding flow
+- [ ] Store user preferences locally
 
 ## Phase 12: Authentication & User Management
 - [ ] Simplify auth for single-user local-first app

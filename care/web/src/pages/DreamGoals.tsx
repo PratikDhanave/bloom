@@ -1,37 +1,61 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Page from '../components/Page';
-import { getToken } from '../hooks/useAuth';
+import { useDreamGoals, useSyncStatus } from '../hooks/useIndexedDB';
 
-interface Milestone {
+interface DreamGoalMilestone {
   id: string;
+  goalId: string;
   title: string;
-  description: string;
-  due_date?: string;
+  description?: string;
   completed: boolean;
-  completed_at?: string;
+  targetDate?: string;
+  completedAt?: string;
+  position: number;
 }
 
 interface DreamGoal {
   id: string;
-  user_id: string;
+  userId: string;
   title: string;
   description: string;
   category: string;
   status: 'active' | 'paused' | 'completed' | 'archived';
-  target_date?: string;
-  milestones: Milestone[];
-  created_at: string;
-  updated_at: string;
-  completed_at?: string;
+  targetDate?: string;
+  milestones: DreamGoalMilestone[];
+  progress: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 const CATEGORIES = ['health', 'wealth', 'love', 'career', 'spiritual'];
 const STATUSES: DreamGoal['status'][] = ['active', 'paused', 'completed', 'archived'];
 
+const categoryIcons: Record<string, string> = {
+  health: '💚',
+  wealth: '💰',
+  love: '❤️',
+  career: '💼',
+  spiritual: '🕊️',
+};
+
+const statusColors: Record<string, { bg: string; text: string; dot: string }> = {
+  active: { bg: 'bg-google-100 dark:bg-google-900', text: 'text-google-800 dark:text-google-200', dot: 'bg-google-500' },
+  paused: { bg: 'bg-googleWarning-100 dark:bg-googleWarning-900', text: 'text-googleWarning-800 dark:text-googleWarning-200', dot: 'bg-googleWarning-500' },
+  completed: { bg: 'bg-googleSuccess-100 dark:bg-googleSuccess-900', text: 'text-googleSuccess-800 dark:text-googleSuccess-200', dot: 'bg-googleSuccess-500' },
+  archived: { bg: 'bg-google-100 dark:bg-gray-700', text: 'text-google-400 dark:text-gray-400', dot: 'bg-google-400' },
+};
+
+const categoryColors: Record<string, string> = {
+  health: '#4caf50',
+  wealth: '#ffab00',
+  love: '#f44336',
+  career: '#4285f4',
+  spiritual: '#9c27b0',
+};
+
 export default function DreamGoals() {
-  const [goals, setGoals] = useState<DreamGoal[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { goals, loading, error, create, update, remove } = useDreamGoals();
+  const { status } = useSyncStatus();
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<DreamGoal | null>(null);
   const [expandedGoal, setExpandedGoal] = useState<string | null>(null);
@@ -40,77 +64,20 @@ export default function DreamGoals() {
     description: '',
     category: 'health',
     status: 'active' as DreamGoal['status'],
-    target_date: '',
-    milestones: [] as Milestone[],
+    targetDate: '',
+    milestones: [] as DreamGoalMilestone[],
   });
   const [milestoneTitle, setMilestoneTitle] = useState('');
   const [milestoneDescription, setMilestoneDescription] = useState('');
   const [milestoneDueDate, setMilestoneDueDate] = useState('');
 
-  useEffect(() => {
-    loadGoals();
-  }, []);
-
-  async function loadGoals() {
-    try {
-      setLoading(true);
-      const token = getToken();
-      const res = await fetch('/api/dream-goals', {
-        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setGoals(data);
-      } else {
-        setGoals([]);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load dream goals');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function saveGoal() {
-    try {
-      const token = getToken();
-      const url = editing ? `/api/dream-goals/${editing.id}` : '/api/dream-goals';
-      const method = editing ? 'PUT' : 'POST';
-      const res = await fetch(url, {
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify(formData),
-      });
-      if (res.ok) {
-        await loadGoals();
-        cancelForm();
-      } else {
-        setError('Failed to save goal');
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save goal');
-    }
-  }
-
-  async function deleteGoal(id: string) {
-    if (!confirm('Delete this dream goal?')) return;
-    try {
-      const token = getToken();
-      const res = await fetch(`/api/dream-goals/${id}`, {
-        method: 'DELETE',
-        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
-      });
-      if (res.ok) {
-        setGoals(prev => prev.filter(g => g.id !== id));
-      } else {
-        setError('Failed to delete goal');
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete goal');
-    }
+  function newGoal() {
+    setEditing(null);
+    setFormData({ title: '', description: '', category: 'health', status: 'active', targetDate: '', milestones: [] });
+    setMilestoneTitle('');
+    setMilestoneDescription('');
+    setMilestoneDueDate('');
+    setShowForm(true);
   }
 
   function editGoal(g: DreamGoal) {
@@ -120,7 +87,7 @@ export default function DreamGoals() {
       description: g.description,
       category: g.category,
       status: g.status,
-      target_date: g.target_date ? g.target_date.split('T')[0] : '',
+      targetDate: g.targetDate || '',
       milestones: [...g.milestones],
     });
     setShowForm(true);
@@ -129,31 +96,25 @@ export default function DreamGoals() {
   function cancelForm() {
     setShowForm(false);
     setEditing(null);
-    setFormData({ title: '', description: '', category: 'health', status: 'active', target_date: '', milestones: [] });
+    setFormData({ title: '', description: '', category: 'health', status: 'active', targetDate: '', milestones: [] });
     setMilestoneTitle('');
     setMilestoneDescription('');
     setMilestoneDueDate('');
-  }
-
-  function newGoal() {
-    setEditing(null);
-    setFormData({ title: '', description: '', category: 'health', status: 'active', target_date: '', milestones: [] });
-    setMilestoneTitle('');
-    setMilestoneDescription('');
-    setMilestoneDueDate('');
-    setShowForm(true);
   }
 
   function addMilestone() {
     if (!milestoneTitle.trim()) return;
+    const now = Date.now();
     setFormData(prev => ({
       ...prev,
       milestones: [...prev.milestones, {
-        id: crypto.randomUUID(),
+        id: `ms-${now}`,
+        goalId: '',
         title: milestoneTitle,
         description: milestoneDescription,
-        due_date: milestoneDueDate || undefined,
+        targetDate: milestoneDueDate || undefined,
         completed: false,
+        position: prev.milestones.length,
       }],
     }));
     setMilestoneTitle('');
@@ -161,55 +122,55 @@ export default function DreamGoals() {
     setMilestoneDueDate('');
   }
 
-  function toggleMilestone(goalId: string, milestoneId: string) {
-    setGoals(prev => prev.map(g => {
-      if (g.id !== goalId) return g;
-      return {
-        ...g,
-        milestones: g.milestones.map(m => {
-          if (m.id !== milestoneId) return m;
-          return {
-            ...m,
-            completed: !m.completed,
-            completed_at: !m.completed ? new Date().toISOString() : undefined,
-          };
-        }),
-      };
+  function removeMilestone(index: number) {
+    setFormData(prev => ({
+      ...prev,
+      milestones: prev.milestones.filter((_, i) => i !== index).map((m, i) => ({ ...m, position: i })),
     }));
   }
 
-  function removeMilestone(goalId: string, milestoneId: string) {
-    setGoals(prev => prev.map(g => {
-      if (g.id !== goalId) return g;
-      return {
-        ...g,
-        milestones: g.milestones.filter(m => m.id !== milestoneId),
-      };
-    }));
+  async function saveGoal() {
+    if (!formData.title.trim()) return;
+    const now = new Date().toISOString();
+    const completedMilestones = formData.milestones.filter(m => m.completed).length;
+    const totalMilestones = formData.milestones.length;
+    const progress = totalMilestones > 0 ? (completedMilestones / totalMilestones) * 100 : 0;
+
+    const data = {
+      ...formData,
+      userId: 'local-user',
+      category: formData.category,
+      milestones: formData.milestones.map((m, i) => ({ ...m, position: i })),
+      progress,
+      createdAt: editing?.createdAt || now,
+      updatedAt: now,
+    };
+    if (editing) {
+      await update({ ...data, id: editing.id });
+    } else {
+      await create(data);
+    }
+    cancelForm();
   }
 
-  const categoryIcons: Record<string, string> = {
-    health: '💚',
-    wealth: '💰',
-    love: '❤️',
-    career: '💼',
-    spiritual: '🕊️',
-  };
+  async function deleteGoal(id: string) {
+    if (!confirm('Delete this dream goal?')) return;
+    await remove(id);
+  }
 
-  const statusColors: Record<string, { bg: string; text: string; dot: string }> = {
-    active: { bg: 'bg-google-100 dark:bg-google-900', text: 'text-google-800 dark:text-google-200', dot: 'bg-google-500' },
-    paused: { bg: 'bg-googleWarning-100 dark:bg-googleWarning-900', text: 'text-googleWarning-800 dark:text-googleWarning-200', dot: 'bg-googleWarning-500' },
-    completed: { bg: 'bg-googleSuccess-100 dark:bg-googleSuccess-900', text: 'text-googleSuccess-800 dark:text-googleSuccess-200', dot: 'bg-googleSuccess-500' },
-    archived: { bg: 'bg-google-100 dark:bg-gray-700', text: 'text-google-400 dark:text-gray-400', dot: 'bg-google-400' },
-  };
-
-  const categoryColors: Record<string, string> = {
-    health: '#4caf50',
-    wealth: '#ffab00',
-    love: '#f44336',
-    career: '#4285f4',
-    spiritual: '#9c27b0',
-  };
+  function toggleMilestone(goal: DreamGoal, milestoneId: string) {
+    const milestone = goal.milestones.find(m => m.id === milestoneId);
+    if (!milestone) return;
+    const now = new Date().toISOString();
+    const updatedMilestones = goal.milestones.map(m =>
+      m.id === milestoneId
+        ? { ...m, completed: !m.completed, completedAt: !m.completed ? now : undefined }
+        : m
+    );
+    const completedCount = updatedMilestones.filter(m => m.completed).length;
+    const progress = updatedMilestones.length > 0 ? (completedCount / updatedMilestones.length) * 100 : 0;
+    update({ ...goal, category: goal.category, milestones: updatedMilestones, progress, updatedAt: now });
+  }
 
   if (loading) {
     return (
@@ -226,7 +187,24 @@ export default function DreamGoals() {
   }
 
   return (
-    <Page title="Dream Goals" subtitle="Break down big dreams into achievable milestones">
+    <Page
+      title="Dream Goals"
+      subtitle="Break down big dreams into achievable milestones"
+      actions={
+        <div className="flex items-center gap-2">
+          <span className={`text-xs px-2 py-1 rounded-full ${
+            status.isOnline ? 'bg-googleSuccess-100 text-googleSuccess-700' : 'bg-googleDanger-100 text-googleDanger-700'
+          }`}>
+            {status.isOnline ? 'Online' : 'Offline'}
+          </span>
+          {status.pendingCount > 0 && (
+            <span className="text-xs px-2 py-1 rounded-full bg-googleWarning-100 text-googleWarning-700">
+              {status.pendingCount} pending
+            </span>
+          )}
+        </div>
+      }
+    >
       <div className="space-y-6">
         {error && (
           <div className="card border-googleDanger-200 bg-googleDanger-50">
@@ -235,6 +213,7 @@ export default function DreamGoals() {
             </div>
           </div>
         )}
+
         {/* Add/Edit Form */}
         {showForm && (
           <div className="card">
@@ -244,33 +223,33 @@ export default function DreamGoals() {
             </div>
             <div className="card-body space-y-4">
               <div>
-                <label className="block text-sm font-medium text-google-700 mb-1">Goal Title</label>
+                <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Goal Title</label>
                 <input
                   type="text"
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full px-3 py-2 border border-google-300 rounded-md text-google-800 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-google-500"
+                  className="input w-full"
                   placeholder="Run a marathon, Buy a home, Start a business..."
                   required
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-google-700 mb-1">Description</label>
+                <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Description</label>
                 <textarea
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   rows={3}
-                  className="w-full px-3 py-2 border border-google-300 rounded-md text-google-800 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-google-500"
+                  className="input w-full"
                   placeholder="Describe your dream in detail..."
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-google-700 mb-1">Category</label>
+                  <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Category</label>
                   <select
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    className="w-full px-3 py-2 border border-google-300 rounded-md text-google-800 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-google-500"
+                    className="input w-full"
                   >
                     {CATEGORIES.map((c) => (
                       <option key={c} value={c}>{categoryIcons[c]} {c.charAt(0).toUpperCase() + c.slice(1)}</option>
@@ -278,11 +257,11 @@ export default function DreamGoals() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-google-700 mb-1">Status</label>
+                  <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Status</label>
                   <select
                     value={formData.status}
                     onChange={(e) => setFormData({ ...formData, status: e.target.value as DreamGoal['status'] })}
-                    className="w-full px-3 py-2 border border-google-300 rounded-md text-google-800 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-google-500"
+                    className="input w-full"
                   >
                     {STATUSES.map((s) => (
                       <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
@@ -290,33 +269,29 @@ export default function DreamGoals() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-google-700 mb-1">Target Date</label>
+                  <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Target Date</label>
                   <input
                     type="date"
-                    value={formData.target_date}
-                    onChange={(e) => setFormData({ ...formData, target_date: e.target.value })}
-                    className="w-full px-3 py-2 border border-google-300 rounded-md text-google-800 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-google-500"
+                    value={formData.targetDate}
+                    onChange={(e) => setFormData({ ...formData, targetDate: e.target.value })}
+                    className="input w-full"
                   />
                 </div>
               </div>
 
               {/* Milestones */}
               <div>
-                <h4 className="font-medium text-google-700 mb-3">Milestones</h4>
+                <h4 className="font-medium text-google-700 dark:text-gray-200 mb-3">Milestones</h4>
                 <div className="space-y-3 mb-4">
                   {formData.milestones.map((m, i) => (
                     <div key={m.id} className="flex gap-2 p-3 bg-google-50 dark:bg-gray-800 rounded-lg">
                       <div className="flex-1">
                         <p className="font-medium text-google-800 dark:text-gray-100">{m.title}</p>
                         {m.description && <p className="text-sm text-google-500 dark:text-gray-400">{m.description}</p>}
-                        {m.due_date && <p className="text-xs text-google-400 dark:text-gray-500">Due: {m.due_date}</p>}
+                        {m.targetDate && <p className="text-xs text-google-400 dark:text-gray-500">Due: {m.targetDate}</p>}
                       </div>
                       <button
-                        onClick={() => {
-                          const newMilestones = [...formData.milestones];
-                          newMilestones.splice(i, 1);
-                          setFormData({ ...formData, milestones: newMilestones });
-                        }}
+                        onClick={() => removeMilestone(i)}
                         className="btn-secondary text-sm self-start"
                       >
                         Remove
@@ -331,20 +306,20 @@ export default function DreamGoals() {
                       value={milestoneTitle}
                       onChange={(e) => setMilestoneTitle(e.target.value)}
                       placeholder="Milestone title"
-                      className="px-3 py-2 border border-google-300 rounded-md text-google-800 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-google-500"
+                      className="input"
                     />
                     <input
                       type="text"
                       value={milestoneDescription}
                       onChange={(e) => setMilestoneDescription(e.target.value)}
                       placeholder="Description (optional)"
-                      className="px-3 py-2 border border-google-300 rounded-md text-google-800 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-google-500"
+                      className="input"
                     />
                     <input
                       type="date"
                       value={milestoneDueDate}
                       onChange={(e) => setMilestoneDueDate(e.target.value)}
-                      className="px-3 py-2 border border-google-300 rounded-md text-google-800 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-google-500"
+                      className="input"
                     />
                   </div>
                   <button type="button" onClick={addMilestone} className="btn-secondary text-sm">
@@ -388,7 +363,7 @@ export default function DreamGoals() {
               const catColor = categoryColors[goal.category] || '#4285f4';
               const completedMilestones = goal.milestones.filter(m => m.completed).length;
               const totalMilestones = goal.milestones.length;
-              const progress = totalMilestones > 0 ? (completedMilestones / totalMilestones) * 100 : 0;
+              const progress = goal.progress || (totalMilestones > 0 ? (completedMilestones / totalMilestones) * 100 : 0);
               const isExpanded = expandedGoal === goal.id;
 
               return (
@@ -414,8 +389,8 @@ export default function DreamGoals() {
                             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: catColor }}></span>
                             {goal.category}
                           </span>
-                          {goal.target_date && (
-                            <span className="flex items-center gap-1">📅 {goal.target_date}</span>
+                          {goal.targetDate && (
+                            <span className="flex items-center gap-1">📅 {goal.targetDate}</span>
                           )}
                           {totalMilestones > 0 && (
                             <span>{completedMilestones}/{totalMilestones} milestones</span>
@@ -468,7 +443,7 @@ export default function DreamGoals() {
                             <input
                               type="checkbox"
                               checked={m.completed}
-                              onChange={() => toggleMilestone(goal.id, m.id)}
+                              onChange={() => toggleMilestone(goal, m.id)}
                               className="h-5 w-5 text-google-500 border-google-300 rounded focus:ring-google-500 cursor-pointer"
                             />
                             <div className="flex-1 min-w-0">
@@ -480,14 +455,19 @@ export default function DreamGoals() {
                                   {m.description}
                                 </p>
                               )}
-                              {m.due_date && (
+                              {m.targetDate && (
                                 <p className={`text-xs ${m.completed ? 'text-google-400 dark:text-gray-500' : 'text-google-500 dark:text-gray-400'}`}>
-                                  Due: {m.due_date}
+                                  Due: {m.targetDate}
                                 </p>
                               )}
                             </div>
                             <button
-                              onClick={() => removeMilestone(goal.id, m.id)}
+                              onClick={() => {
+                                const updatedMilestones = goal.milestones.filter(mil => mil.id !== m.id);
+                                const completedCount = updatedMilestones.filter(mil => mil.completed).length;
+                                const prog = updatedMilestones.length > 0 ? (completedCount / updatedMilestones.length) * 100 : 0;
+                                update({ ...goal, milestones: updatedMilestones, progress: prog, updatedAt: new Date().toISOString() });
+                              }}
                               className="btn-secondary text-sm text-googleDanger-600 hover:bg-googleDanger-50"
                             >
                               Remove

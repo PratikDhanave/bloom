@@ -1,120 +1,59 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Page from '../components/Page';
-import { getToken } from '../hooks/useAuth';
+import { useGratitude, useSyncStatus } from '../hooks/useIndexedDB';
 
 interface GratitudeEntry {
   id: string;
-  user_id: string;
+  userId: string;
   text: string;
-  tags: string[];
-  mood: string;
-  media_urls: string[];
-  created_at: string;
+  mood?: string;
+  mediaUrls?: string[];
+  date: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 const MOODS = ['joyful', 'peaceful', 'grateful', 'hopeful', 'inspired', 'blessed'];
 
+const moodEmojis: Record<string, string> = {
+  joyful: '😊',
+  peaceful: '😌',
+  grateful: '🙏',
+  hopeful: '🌱',
+  inspired: '✨',
+  blessed: '💫',
+};
+
 export default function Gratitude() {
-  const [entries, setEntries] = useState<GratitudeEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { entries, loading, error, create, update, remove } = useGratitude();
+  const { status } = useSyncStatus();
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<GratitudeEntry | null>(null);
-  const [page, setPage] = useState(0);
-  const [hasMore, setHasMore] = useState(true);
-  const PAGE_SIZE = 20;
   const [formData, setFormData] = useState({
     text: '',
-    tags: '' as string,
     mood: 'grateful',
-    media_urls: '' as string,
+    mediaUrls: '' as string,
+    date: new Date().toISOString().split('T')[0],
   });
 
-  useEffect(() => {
-    loadEntries(true);
-  }, []);
-
-  async function loadEntries(reset = false) {
-    try {
-      setLoading(true);
-      const token = getToken();
-      const offset = reset ? 0 : page * PAGE_SIZE;
-      const res = await fetch(`/api/gratitude?limit=${PAGE_SIZE}&offset=${offset}`, {
-        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (reset) {
-          setEntries(data);
-          setPage(0);
-        } else {
-          setEntries(prev => [...prev, ...data]);
-          setPage(prev => prev + 1);
-        }
-        setHasMore(data.length === PAGE_SIZE);
-      } else {
-        setHasMore(false);
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load gratitude entries');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function saveEntry() {
-    try {
-      const token = getToken();
-      const url = editing ? `/api/gratitude/${editing.id}` : '/api/gratitude';
-      const method = editing ? 'PUT' : 'POST';
-      const res = await fetch(url, {
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          ...formData,
-          tags: formData.tags.split(',').map(t => t.trim()).filter(Boolean),
-          media_urls: formData.media_urls.split(',').map(t => t.trim()).filter(Boolean),
-        }),
-      });
-      if (res.ok) {
-        await loadEntries(true);
-        cancelForm();
-      } else {
-        setError('Failed to save entry');
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save entry');
-    }
-  }
-
-  async function deleteEntry(id: string) {
-    if (!confirm('Delete this gratitude entry?')) return;
-    try {
-      const token = getToken();
-      const res = await fetch(`/api/gratitude/${id}`, {
-        method: 'DELETE',
-        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
-      });
-      if (res.ok) {
-        setEntries(prev => prev.filter(e => e.id !== id));
-      } else {
-        setError('Failed to delete entry');
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete entry');
-    }
+  function newEntry() {
+    setEditing(null);
+    setFormData({
+      text: '',
+      mood: 'grateful',
+      mediaUrls: '',
+      date: new Date().toISOString().split('T')[0],
+    });
+    setShowForm(true);
   }
 
   function editEntry(e: GratitudeEntry) {
     setEditing(e);
     setFormData({
       text: e.text,
-      tags: e.tags.join(', '),
-      mood: e.mood,
-      media_urls: e.media_urls.join(', '),
+      mood: e.mood || 'grateful',
+      mediaUrls: e.mediaUrls?.join(', ') || '',
+      date: e.date,
     });
     setShowForm(true);
   }
@@ -122,25 +61,38 @@ export default function Gratitude() {
   function cancelForm() {
     setShowForm(false);
     setEditing(null);
-    setFormData({ text: '', tags: '', mood: 'grateful', media_urls: '' });
+    setFormData({
+      text: '',
+      mood: 'grateful',
+      mediaUrls: '',
+      date: new Date().toISOString().split('T')[0],
+    });
   }
 
-  function newEntry() {
-    setEditing(null);
-    setFormData({ text: '', tags: '', mood: 'grateful', media_urls: '' });
-    setShowForm(true);
+  async function saveEntry() {
+    if (!formData.text.trim()) return;
+    const now = new Date().toISOString();
+    const data = {
+      ...formData,
+      userId: 'local-user',
+      mediaUrls: formData.mediaUrls.split(',').map(t => t.trim()).filter(Boolean),
+      createdAt: editing?.createdAt || now,
+      updatedAt: now,
+    };
+    if (editing) {
+      await update({ ...data, id: editing.id });
+    } else {
+      await create(data);
+    }
+    cancelForm();
   }
 
-  const moodEmojis: Record<string, string> = {
-    joyful: '😊',
-    peaceful: '😌',
-    grateful: '🙏',
-    hopeful: '🌱',
-    inspired: '✨',
-    blessed: '💫',
-  };
+  async function deleteEntry(id: string) {
+    if (!confirm('Delete this gratitude entry?')) return;
+    await remove(id);
+  }
 
-  if (loading && entries.length === 0) {
+  if (loading) {
     return (
       <Page title="Gratitude Journal" subtitle="Cultivate appreciation daily">
         <div className="card">
@@ -155,7 +107,24 @@ export default function Gratitude() {
   }
 
   return (
-    <Page title="Gratitude Journal" subtitle="What are you grateful for today?">
+    <Page
+      title="Gratitude Journal"
+      subtitle="What are you grateful for today?"
+      actions={
+        <div className="flex items-center gap-2">
+          <span className={`text-xs px-2 py-1 rounded-full ${
+            status.isOnline ? 'bg-googleSuccess-100 text-googleSuccess-700' : 'bg-googleDanger-100 text-googleDanger-700'
+          }`}>
+            {status.isOnline ? 'Online' : 'Offline'}
+          </span>
+          {status.pendingCount > 0 && (
+            <span className="text-xs px-2 py-1 rounded-full bg-googleWarning-100 text-googleWarning-700">
+              {status.pendingCount} pending
+            </span>
+          )}
+        </div>
+      }
+    >
       <div className="space-y-6">
         {error && (
           <div className="card border-googleDanger-200 bg-googleDanger-50">
@@ -164,6 +133,7 @@ export default function Gratitude() {
             </div>
           </div>
         )}
+
         {/* Add/Edit Form */}
         {showForm && (
           <div className="card">
@@ -173,23 +143,23 @@ export default function Gratitude() {
             </div>
             <div className="card-body space-y-4">
               <div>
-                <label className="block text-sm font-medium text-google-700 mb-1">What are you grateful for?</label>
+                <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">What are you grateful for?</label>
                 <textarea
                   value={formData.text}
                   onChange={(e) => setFormData({ ...formData, text: e.target.value })}
                   rows={4}
-                  className="w-full px-3 py-2 border border-google-300 rounded-md text-google-800 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-google-500"
+                  className="input w-full"
                   placeholder="I'm grateful for the sunshine this morning, my supportive friends, and the opportunity to grow..."
                   required
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-google-700 mb-1">Mood</label>
+                  <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Mood</label>
                   <select
                     value={formData.mood}
                     onChange={(e) => setFormData({ ...formData, mood: e.target.value })}
-                    className="w-full px-3 py-2 border border-google-300 rounded-md text-google-800 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-google-500"
+                    className="input w-full"
                   >
                     {MOODS.map((m) => (
                       <option key={m} value={m}>{moodEmojis[m]} {m.charAt(0).toUpperCase() + m.slice(1)}</option>
@@ -197,26 +167,25 @@ export default function Gratitude() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-google-700 mb-1">Tags (comma-separated)</label>
+                  <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Date</label>
                   <input
-                    type="text"
-                    value={formData.tags}
-                    onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
-                    className="w-full px-3 py-2 border border-google-300 rounded-md text-google-800 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-google-500"
-                    placeholder="family, health, nature"
+                    type="date"
+                    value={formData.date}
+                    onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                    className="input w-full"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-google-700 mb-1">Media URLs (comma-separated)</label>
+                <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Media URLs (comma-separated)</label>
                 <input
                   type="text"
-                  value={formData.media_urls}
-                  onChange={(e) => setFormData({ ...formData, media_urls: e.target.value })}
-                  className="w-full px-3 py-2 border border-google-300 rounded-md text-google-800 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-google-500"
+                  value={formData.mediaUrls}
+                  onChange={(e) => setFormData({ ...formData, mediaUrls: e.target.value })}
+                  className="input w-full"
                   placeholder="https://example.com/photo1.jpg, https://example.com/voice-note.mp3"
                 />
-                <p className="text-xs text-google-400 mt-1">Photo links, voice note URLs, etc.</p>
+                <p className="text-xs text-google-400 dark:text-gray-500 mt-1">Photo links, voice note URLs, etc.</p>
               </div>
               <button
                 onClick={saveEntry}
@@ -256,32 +225,27 @@ export default function Gratitude() {
                 <div className="card-body">
                   <div className="flex items-start gap-4">
                     <div className="flex-shrink-0 w-12 h-12 rounded-full bg-googleWarning-100 dark:bg-googleWarning-900 flex items-center justify-center text-2xl">
-                      {moodEmojis[entry.mood] || '🙏'}
+                      {moodEmojis[entry.mood || 'grateful'] || '🙏'}
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-google-800 dark:text-gray-100 mb-2">{entry.text}</p>
                       <div className="flex items-center gap-2 flex-wrap text-sm text-google-400 dark:text-gray-500">
                         <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-googleWarning-100 dark:bg-googleWarning-900 text-googleWarning-800 dark:text-googleWarning-200">
-                          {moodEmojis[entry.mood]} {entry.mood}
+                          {moodEmojis[entry.mood || 'grateful']} {entry.mood}
                         </span>
-                        {entry.tags.map((tag) => (
-                          <span key={tag} className="px-2 py-0.5 rounded-full text-xs bg-google-100 dark:bg-gray-700 text-google-600 dark:text-gray-300">
-                            #{tag}
-                          </span>
-                        ))}
                         <span className="font-mono text-xs">
-                          {new Date(entry.created_at).toLocaleDateString()}
+                          {new Date(entry.date).toLocaleDateString()}
                         </span>
                       </div>
-                      {entry.media_urls.length > 0 && (
+                      {entry.mediaUrls && entry.mediaUrls.length > 0 && (
                         <div className="mt-2 flex gap-2">
-                          {entry.media_urls.slice(0, 3).map((url, i) => (
+                          {entry.mediaUrls.slice(0, 3).map((url, i) => (
                             <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="text-xs text-google-500 hover:underline">
                               📎 Media {i + 1}
                             </a>
                           ))}
-                          {entry.media_urls.length > 3 && (
-                            <span className="text-xs text-google-400">+{entry.media_urls.length - 3} more</span>
+                          {entry.mediaUrls.length > 3 && (
+                            <span className="text-xs text-google-400">+{entry.mediaUrls.length - 3} more</span>
                           )}
                         </div>
                       )}
@@ -304,18 +268,6 @@ export default function Gratitude() {
                 </div>
               </div>
             ))}
-          </div>
-        )}
-
-        {hasMore && entries.length > 0 && (
-          <div className="text-center">
-            <button
-              onClick={() => loadEntries(false)}
-              disabled={loading}
-              className="btn-secondary"
-            >
-              {loading ? 'Loading...' : 'Load More'}
-            </button>
           </div>
         )}
       </div>

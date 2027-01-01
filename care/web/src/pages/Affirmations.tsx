@@ -1,24 +1,39 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Page from '../components/Page';
-import { getToken } from '../hooks/useAuth';
+import { useAffirmations, useSyncStatus } from '../hooks/useIndexedDB';
 
 interface Affirmation {
   id: string;
-  user_id: string;
+  userId: string;
   text: string;
   category: string;
-  schedule: string;
   active: boolean;
-  created_at: string;
-  updated_at: string;
+  schedule?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 const CATEGORIES = ['health', 'wealth', 'love', 'career', 'spiritual'];
 
+const categoryIcons: Record<string, string> = {
+  health: '💚',
+  wealth: '💰',
+  love: '❤️',
+  career: '💼',
+  spiritual: '🕊️',
+};
+
+const categoryColors: Record<string, string> = {
+  health: '#4caf50',
+  wealth: '#ffab00',
+  love: '#f44336',
+  career: '#4285f4',
+  spiritual: '#9c27b0',
+};
+
 export default function Affirmations() {
-  const [affirmations, setAffirmations] = useState<Affirmation[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { affirmations, loading, error, create, update, remove } = useAffirmations();
+  const { status } = useSyncStatus();
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<Affirmation | null>(null);
   const [formData, setFormData] = useState({
@@ -27,71 +42,16 @@ export default function Affirmations() {
     schedule: '0 7 * * *',
     active: true,
   });
+  const [filterCategory, setFilterCategory] = useState<string>('all');
 
-  useEffect(() => {
-    loadAffirmations();
-  }, []);
+  const filteredAffirmations = filterCategory === 'all'
+    ? affirmations
+    : affirmations.filter(a => a.category === filterCategory);
 
-  async function loadAffirmations() {
-    try {
-      setLoading(true);
-      const token = getToken();
-      const res = await fetch('/api/affirmations', {
-        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setAffirmations(data);
-      } else {
-        setAffirmations([]);
-      }
-    } catch {
-      // Ignore errors, keep empty list
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function saveAffirmation() {
-    try {
-      const token = getToken();
-      const url = editing ? `/api/affirmations/${editing.id}` : '/api/affirmations';
-      const method = editing ? 'PUT' : 'POST';
-      const res = await fetch(url, {
-        method,
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify(formData),
-      });
-      if (res.ok) {
-        await loadAffirmations();
-        cancelForm();
-      } else {
-        setError('Failed to save affirmation');
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save affirmation');
-    }
-  }
-
-  async function deleteAffirmation(id: string) {
-    if (!confirm('Delete this affirmation?')) return;
-    try {
-      const token = getToken();
-      const res = await fetch(`/api/affirmations/${id}`, {
-        method: 'DELETE',
-        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
-      });
-      if (res.ok) {
-        await loadAffirmations();
-      } else {
-        setError('Failed to delete affirmation');
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete affirmation');
-    }
+  function newAffirmation() {
+    setEditing(null);
+    setFormData({ text: '', category: 'health', schedule: '0 7 * * *', active: true });
+    setShowForm(true);
   }
 
   function editAffirmation(a: Affirmation) {
@@ -99,7 +59,7 @@ export default function Affirmations() {
     setFormData({
       text: a.text,
       category: a.category,
-      schedule: a.schedule,
+      schedule: a.schedule || '0 7 * * *',
       active: a.active,
     });
     setShowForm(true);
@@ -111,19 +71,27 @@ export default function Affirmations() {
     setFormData({ text: '', category: 'health', schedule: '0 7 * * *', active: true });
   }
 
-  function newAffirmation() {
-    setEditing(null);
-    setFormData({ text: '', category: 'health', schedule: '0 7 * * *', active: true });
-    setShowForm(true);
+  async function saveAffirmation() {
+    if (!formData.text.trim()) return;
+    const now = new Date().toISOString();
+    const data = {
+      ...formData,
+      userId: 'local-user',
+      createdAt: editing?.createdAt || now,
+      updatedAt: now,
+    };
+    if (editing) {
+      await update({ ...data, id: editing.id });
+    } else {
+      await create(data);
+    }
+    cancelForm();
   }
 
-  const categoryIcons: Record<string, string> = {
-    health: '💚',
-    wealth: '💰',
-    love: '❤️',
-    career: '💼',
-    spiritual: '🕊️',
-  };
+  async function deleteAffirmation(id: string) {
+    if (!confirm('Delete this affirmation?')) return;
+    await remove(id);
+  }
 
   if (loading) {
     return (
@@ -140,7 +108,24 @@ export default function Affirmations() {
   }
 
   return (
-    <Page title="Affirmations" subtitle="Program your mind for success">
+    <Page
+      title="Affirmations"
+      subtitle="Program your mind for success"
+      actions={
+        <div className="flex items-center gap-2">
+          <span className={`text-xs px-2 py-1 rounded-full ${
+            status.isOnline ? 'bg-googleSuccess-100 text-googleSuccess-700' : 'bg-googleDanger-100 text-googleDanger-700'
+          }`}>
+            {status.isOnline ? 'Online' : 'Offline'}
+          </span>
+          {status.pendingCount > 0 && (
+            <span className="text-xs px-2 py-1 rounded-full bg-googleWarning-100 text-googleWarning-700">
+              {status.pendingCount} pending
+            </span>
+          )}
+        </div>
+      }
+    >
       <div className="space-y-6">
         {error && (
           <div className="card border-googleDanger-200 bg-googleDanger-50">
@@ -149,6 +134,38 @@ export default function Affirmations() {
             </div>
           </div>
         )}
+
+        {/* Filter Tabs */}
+        <div className="card">
+          <div className="card-body">
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={() => setFilterCategory('all')}
+                className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
+                  filterCategory === 'all'
+                    ? 'bg-google-500 text-white'
+                    : 'bg-google-100 text-google-700 hover:bg-google-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600'
+                }`}
+              >
+                All
+              </button>
+              {CATEGORIES.map(cat => (
+                <button
+                  key={cat}
+                  onClick={() => setFilterCategory(cat)}
+                  className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
+                    filterCategory === cat
+                      ? 'bg-google-500 text-white'
+                      : 'bg-google-100 text-google-700 hover:bg-google-200 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600'
+                  }`}
+                >
+                  {categoryIcons[cat]} {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
         {/* Add/Edit Form */}
         {showForm && (
           <div className="card">
@@ -158,23 +175,23 @@ export default function Affirmations() {
             </div>
             <div className="card-body space-y-4">
               <div>
-                <label className="block text-sm font-medium text-google-700 mb-1">Affirmation Text</label>
+                <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Affirmation Text</label>
                 <textarea
                   value={formData.text}
                   onChange={(e) => setFormData({ ...formData, text: e.target.value })}
                   rows={3}
-                  className="w-full px-3 py-2 border border-google-300 rounded-md text-google-800 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-google-500"
+                  className="input w-full"
                   placeholder="I am abundant in every area of my life..."
                   required
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-google-700 mb-1">Category</label>
+                  <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Category</label>
                   <select
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    className="w-full px-3 py-2 border border-google-300 rounded-md text-google-800 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-google-500"
+                    className="input w-full"
                   >
                     {CATEGORIES.map((c) => (
                       <option key={c} value={c}>{categoryIcons[c]} {c.charAt(0).toUpperCase() + c.slice(1)}</option>
@@ -182,15 +199,15 @@ export default function Affirmations() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-google-700 mb-1">Schedule (Cron)</label>
+                  <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Schedule (Cron)</label>
                   <input
                     type="text"
                     value={formData.schedule}
                     onChange={(e) => setFormData({ ...formData, schedule: e.target.value })}
-                    className="w-full px-3 py-2 border border-google-300 rounded-md text-google-800 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-google-500"
+                    className="input w-full"
                     placeholder="0 7 * * *"
                   />
-                  <p className="text-xs text-google-400 mt-1">e.g., 0 7 * * * = 7:00 AM daily</p>
+                  <p className="text-xs text-google-400 dark:text-gray-500 mt-1">e.g., 0 7 * * * = 7:00 AM daily</p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -201,7 +218,7 @@ export default function Affirmations() {
                   onChange={(e) => setFormData({ ...formData, active: e.target.checked })}
                   className="h-4 w-4 text-google-500 border-google-300 rounded focus:ring-google-500"
                 />
-                <label htmlFor="active" className="text-sm text-google-700">Active</label>
+                <label htmlFor="active" className="text-sm text-google-700 dark:text-gray-200">Active</label>
               </div>
               <button
                 onClick={saveAffirmation}
@@ -220,20 +237,22 @@ export default function Affirmations() {
         )}
 
         {/* Affirmations List */}
-        {affirmations.length === 0 && !showForm && (
+        {filteredAffirmations.length === 0 && !showForm && (
           <div className="card">
             <div className="card-body text-center py-12">
               <span className="text-6xl block mb-4">✨</span>
               <h3 className="font-medium text-google-800 dark:text-gray-100 mb-2">No affirmations yet</h3>
-              <p className="text-google-400 dark:text-gray-500 mb-4">Create your first affirmation to start programming your mind for success.</p>
+              <p className="text-google-400 dark:text-gray-500 mb-4">
+                {filterCategory !== 'all' ? `No affirmations in ${filterCategory} category.` : 'Create your first affirmation to start programming your mind for success.'}
+              </p>
               <button onClick={newAffirmation} className="btn-primary">Create Affirmation</button>
             </div>
           </div>
         )}
 
-        {affirmations.length > 0 && (
+        {filteredAffirmations.length > 0 && (
           <div className="space-y-3">
-            {affirmations.map((a) => (
+            {filteredAffirmations.map((a) => (
               <div
                 key={a.id}
                 className="card hover:shadow-md transition-shadow"
@@ -241,7 +260,7 @@ export default function Affirmations() {
                 <div className="card-body">
                   <div className="flex items-start gap-4">
                     <div className="flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center text-2xl"
-                      style={{ backgroundColor: `${a.category === 'spiritual' ? '#9c27b0' : a.category === 'health' ? '#4caf50' : a.category === 'wealth' ? '#ffab00' : a.category === 'love' ? '#f44336' : '#4285f4'}20` }}>
+                      style={{ backgroundColor: `${categoryColors[a.category] || '#4285f4'}20` }}>
                       {categoryIcons[a.category] || '✨'}
                     </div>
                     <div className="flex-1 min-w-0">
@@ -249,12 +268,12 @@ export default function Affirmations() {
                       <div className="flex items-center gap-3 text-sm text-google-400 dark:text-gray-500">
                         <span className="px-2 py-0.5 rounded-full text-xs font-medium"
                           style={{
-                            backgroundColor: `${a.category === 'spiritual' ? '#9c27b0' : a.category === 'health' ? '#4caf50' : a.category === 'wealth' ? '#ffab00' : a.category === 'love' ? '#f44336' : '#4285f4'}20`,
-                            color: a.category === 'spiritual' ? '#9c27b0' : a.category === 'health' ? '#4caf50' : a.category === 'wealth' ? '#ffab00' : a.category === 'love' ? '#f44336' : '#4285f4',
+                            backgroundColor: `${categoryColors[a.category] || '#4285f4'}20`,
+                            color: categoryColors[a.category] || '#4285f4',
                           }}>
                           {categoryIcons[a.category]} {a.category}
                         </span>
-                        <span className="font-mono">{a.schedule}</span>
+                        {a.schedule && <span className="font-mono">{a.schedule}</span>}
                         <span className={a.active ? 'text-googleSuccess-600' : 'text-google-400'}>
                           {a.active ? '● Active' : '○ Inactive'}
                         </span>
