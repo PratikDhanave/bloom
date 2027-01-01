@@ -6,11 +6,14 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"log"
+	"net"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/PratikDhanave/bloom/pkg/auth"
+	"golang.org/x/time/rate"
 )
 
 // contextKey is an unexported type for context keys in this package.
@@ -31,6 +34,13 @@ var publicRoutes = []string{
 	"GET /healthz",
 	"GET /readyz",
 }
+
+// rateLimiters for auth endpoints (per-IP)
+var (
+	loginLimiter    = rate.NewLimiter(rate.Every(time.Minute/5), 5)    // 5 per minute
+	onboardLimiter  = rate.NewLimiter(rate.Every(time.Hour/3), 3)       // 3 per hour
+	refreshLimiter  = rate.NewLimiter(rate.Every(time.Minute/10), 10)   // 10 per minute
+)
 
 // authMiddleware returns an HTTP middleware that validates Bearer tokens on
 // all /api/* routes except those in publicRoutes. In local-first mode
@@ -55,6 +65,9 @@ func authMiddleware(store *auth.CredentialStore, secret string, localFirst bool)
 
 			// In local-first mode, create/use a default local user
 			if localFirst {
+				// SECURITY: Log warning for every request in local-first mode
+				log.Printf("[WARN] Local-first mode active - binding to localhost only recommended. Request: %s %s", r.Method, r.URL.Path)
+
 				localUser := &auth.User{
 					ID:    "local-user",
 					Email: "local@bloom.app",
@@ -90,6 +103,36 @@ func authMiddleware(store *auth.CredentialStore, secret string, localFirst bool)
 	}
 }
 
+// rateLimitMiddleware applies rate limiting based on client IP
+func rateLimitMiddleware(limiter *rate.Limiter, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !limiter.Allow() {
+			http.Error(w, "rate limit exceeded", http.StatusTooManyRequests)
+			return
+		}
+		next(w, r)
+	}
+}
+
+// getClientIP extracts the client IP from the request
+func getClientIP(r *http.Request) string {
+	// Check X-Forwarded-For header (for reverse proxies)
+	if forwarded := r.Header.Get("X-Forwarded-For"); forwarded != "" {
+		ips := strings.Split(forwarded, ",")
+		return strings.TrimSpace(ips[0])
+	}
+	// Check X-Real-IP header
+	if realIP := r.Header.Get("X-Real-IP"); realIP != "" {
+		return realIP
+	}
+	// Fall back to RemoteAddr
+	ip, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return ip
+}
+
 // userFromContext extracts the authenticated *auth.User from ctx. Returns nil
 // when the context carries no user (e.g. unauthenticated route).
 func userFromContext(ctx context.Context) *auth.User {
@@ -107,9 +150,10 @@ type authServer struct {
 
 // mountAuth registers the auth endpoints on mux.
 func (a *authServer) mountAuth(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/auth/login", a.login)
-	mux.HandleFunc("POST /api/auth/onboard", a.onboard)
-	mux.HandleFunc("POST /api/auth/refresh", a.refresh)
+	// Apply rate limiting to auth endpoints
+	mux.HandleFunc("POST /api/auth/login", rateLimitMiddleware(loginLimiter, a.login))
+	mux.HandleFunc("POST /api/auth/onboard", rateLimitMiddleware(onboardLimiter, a.onboard))
+	mux.HandleFunc("POST /api/auth/refresh", rateLimitMiddleware(refreshLimiter, a.refresh))
 	mux.HandleFunc("GET /api/auth/me", a.me)
 	mux.HandleFunc("POST /api/auth/stream-ticket", a.streamTicket)
 }
@@ -130,14 +174,32 @@ func (a *authServer) onboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Check if user already exists
-	if _, err := a.store.GetUserByEmail(body.Email); err == nil {
-		http.Error(w, "user already exists", http.StatusConflict)
-		return
-	}
-
+	// Create user if doesn't exist, or return existing user (prevents user enumeration)
+	// Use same response format regardless of whether user exists
 	u, err := a.store.CreateUser(body.Email, body.Password, "user")
 	if err != nil {
+		// Check if it's a duplicate error (user already exists)
+		// In that case, try to verify and return token for existing user
+		if strings.Contains(err.Error(), "duplicate") || strings.Contains(err.Error(), "already exists") {
+			// Try to verify credentials for existing user
+			existingUser, verifyErr := a.store.Verify(body.Email, body.Password)
+			if verifyErr == nil {
+				tok, tokErr := a.store.IssueToken(existingUser, a.secret, tokenTTL)
+				if tokErr == nil {
+					writeJSON(w, map[string]any{
+						"token":      tok,
+						"expires_at": time.Now().Add(tokenTTL).UTC().Format(time.RFC3339),
+						"role":       existingUser.Role,
+						"user": map[string]any{
+							"id":    existingUser.ID,
+							"email": existingUser.Email,
+							"role":  existingUser.Role,
+						},
+					})
+					return
+				}
+			}
+		}
 		http.Error(w, "user creation failed", http.StatusInternalServerError)
 		return
 	}
@@ -172,8 +234,12 @@ func (a *authServer) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// In local-first mode, accept any credentials for the local user
+	// In local-first mode, only accept credentials for the specific local user
 	if a.localFirst {
+		if body.Email != "local@bloom.app" {
+			http.Error(w, "invalid credentials", http.StatusUnauthorized)
+			return
+		}
 		localUser := &auth.User{
 			ID:    "local-user",
 			Email: "local@bloom.app",

@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"strconv"
@@ -24,6 +25,12 @@ func main() {
 
 	// Local-first mode: run without auth for single-user on-device use
 	localFirst := isLocalFirst()
+
+	// SECURITY: In local-first mode, warn if binding to non-localhost
+	if localFirst && !isLocalhostBinding(*addr) {
+		log.Printf("[WARN] SECURITY: Local-first mode enabled but binding to non-localhost address (%s). This exposes the API to network.", *addr)
+		log.Printf("[WARN] SECURITY: For local-first mode, use --addr=127.0.0.1:8088 or set BLOOM_LOCAL_FIRST_CONFIRM=yes to acknowledge")
+	}
 
 	// Bloom store: use SQLite if BLOOM_DB_DSN is set, otherwise in-memory
 	var bloomStore bloom.Store
@@ -407,12 +414,28 @@ func demoUsersEnabled() bool {
 // isLocalFirst reports whether Bloom is running in local-first mode.
 // In this mode, auth is simplified and a default local user is used.
 func isLocalFirst() bool {
+	// Require explicit confirmation for local-first mode to prevent accidental enablement
+	confirm := strings.ToLower(strings.TrimSpace(os.Getenv("BLOOM_LOCAL_FIRST_CONFIRM")))
+	if confirm != "yes" && confirm != "true" && confirm != "1" {
+		return false
+	}
+
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("BLOOM_LOCAL_FIRST"))) {
 	case "1", "true", "yes":
 		return true
 	default:
 		return false
 	}
+}
+
+// isLocalhostBinding checks if the address binds to localhost only
+func isLocalhostBinding(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		// If no port, assume it's just a host
+		host = addr
+	}
+	return host == "127.0.0.1" || host == "::1" || host == "localhost" || host == ""
 }
 
 func writeJSON(w http.ResponseWriter, v any) {

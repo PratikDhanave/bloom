@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import Page from '../components/Page';
 import { useDreamGoals, useSyncStatus } from '../hooks/useIndexedDB';
 import { useNotifications } from '../hooks/useNotifications';
+import { useHaptics } from '../hooks/useCapacitor';
 
 interface DreamGoalMilestone {
   id: string;
@@ -58,6 +59,7 @@ export default function DreamGoals() {
   const { goals, loading, error, create, update, remove } = useDreamGoals();
   const { status } = useSyncStatus();
   const { notifyMilestone, notifyGoalComplete } = useNotifications();
+  const { impact, notification } = useHaptics();
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<DreamGoal | null>(null);
   const [expandedGoal, setExpandedGoal] = useState<string | null>(null);
@@ -185,10 +187,11 @@ export default function DreamGoals() {
     await remove(id);
   }
 
-  function toggleMilestone(goal: DreamGoal, milestoneId: string) {
+  async function toggleMilestone(goal: DreamGoal, milestoneId: string) {
     const milestone = goal.milestones.find(m => m.id === milestoneId);
     if (!milestone) return;
     const now = new Date().toISOString();
+    const wasCompleted = milestone.completed;
     const updatedMilestones = goal.milestones.map(m =>
       m.id === milestoneId
         ? { ...m, completed: !m.completed, completedAt: !m.completed ? now : undefined }
@@ -196,6 +199,15 @@ export default function DreamGoals() {
     );
     const completedCount = updatedMilestones.filter(m => m.completed).length;
     const progress = updatedMilestones.length > 0 ? (completedCount / updatedMilestones.length) * 100 : 0;
+
+    // Haptic feedback
+    if (!wasCompleted) {
+      await impact('medium');
+      await notification('success');
+    } else {
+      await impact('light');
+    }
+
     update({ ...goal, category: goal.category, milestones: updatedMilestones, progress, updatedAt: now });
   }
 

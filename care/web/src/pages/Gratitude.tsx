@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Page from '../components/Page';
 import { useGratitude, useSyncStatus } from '../hooks/useIndexedDB';
+import { useCamera, useHaptics } from '../hooks/useCapacitor';
 
 interface GratitudeEntry {
   id: string;
@@ -27,6 +28,8 @@ const moodEmojis: Record<string, string> = {
 export default function Gratitude() {
   const { entries, loading, error, create, update, remove } = useGratitude();
   const { status } = useSyncStatus();
+  const { pickPhoto } = useCamera();
+  const { impact } = useHaptics();
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<GratitudeEntry | null>(null);
   const [formData, setFormData] = useState({
@@ -178,17 +181,39 @@ export default function Gratitude() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-google-700 dark:text-gray-200 mb-1">Media URLs (comma-separated)</label>
-                <input
-                  type="text"
-                  value={formData.mediaUrls}
-                  onChange={(e) => setFormData({ ...formData, mediaUrls: e.target.value })}
-                  className="input w-full"
-                  placeholder="https://example.com/photo1.jpg, https://example.com/voice-note.mp3"
-                />
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={formData.mediaUrls}
+                    onChange={(e) => setFormData({ ...formData, mediaUrls: e.target.value })}
+                    className="input w-full flex-1"
+                    placeholder="https://example.com/photo1.jpg, https://example.com/voice-note.mp3"
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const photo = await pickPhoto();
+                      if (photo) {
+                        const newUrl = photo;
+                        setFormData(prev => ({
+                          ...prev,
+                          mediaUrls: prev.mediaUrls ? `${prev.mediaUrls}, ${newUrl}` : newUrl
+                        }));
+                      }
+                    }}
+                    className="btn-secondary"
+                    title="Add photo from camera/gallery"
+                  >
+                    📷 Add Photo
+                  </button>
+                </div>
                 <p className="text-xs text-google-400 dark:text-gray-500 mt-1">Photo links, voice note URLs, etc.</p>
               </div>
               <button
-                onClick={saveEntry}
+                onClick={async () => {
+                  await impact('light');
+                  await saveEntry();
+                }}
                 className="btn-primary w-full sm:w-auto"
               >
                 {editing ? 'Save Changes' : 'Save Entry'}

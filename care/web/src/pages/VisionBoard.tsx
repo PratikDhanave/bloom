@@ -17,6 +17,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import html2canvas from 'html2canvas';
+import DOMPurify from 'dompurify';
 import Page from '../components/Page';
 import { useVisionBoards } from '../hooks/useIndexedDB';
 import { useSyncStatus } from '../hooks/useIndexedDB';
@@ -359,6 +360,14 @@ export default function VisionBoard() {
     if (!printWindow) return;
 
     const boardHtml = boardRef.current.outerHTML;
+    // Sanitize HTML to prevent XSS - remove scripts, event handlers, etc.
+    const sanitizedHtml = DOMPurify.sanitize(boardHtml, {
+      ALLOWED_TAGS: ['div', 'span', 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'img', 'button', 'input', 'textarea', 'select', 'option', 'ul', 'ol', 'li', 'a', 'strong', 'em', 'b', 'i', 'u', 'br', 'hr'],
+      ALLOWED_ATTR: ['class', 'style', 'src', 'alt', 'title', 'href', 'type', 'value', 'placeholder', 'disabled', 'readonly', 'checked', 'selected'],
+      ALLOW_DATA_ATTR: true,
+      FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form', 'link', 'meta'],
+      FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onmouseout', 'onkeydown', 'onkeyup', 'onfocus', 'onblur', 'onchange', 'onsubmit', 'action', 'method'],
+    });
     const styles = Array.from(document.styleSheets)
       .map(sheet => {
         try {
@@ -390,7 +399,7 @@ export default function VisionBoard() {
         </head>
         <body>
           <h1 style="text-align: center; margin-bottom: 20px; color: #1f2937;">${board?.title || 'Vision Board'}</h1>
-          ${boardHtml}
+          ${sanitizedHtml}
           <script>
             window.onload = function() {
               window.print();
