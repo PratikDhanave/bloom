@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   DndContext,
   closestCenter,
@@ -16,6 +16,7 @@ import {
   useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import html2canvas from 'html2canvas';
 import Page from '../components/Page';
 import { useVisionBoards } from '../hooks/useIndexedDB';
 import { useSyncStatus } from '../hooks/useIndexedDB';
@@ -327,6 +328,81 @@ export default function VisionBoard() {
     await update(updatedBoard);
   };
 
+  const boardRef = useRef<HTMLDivElement>(null);
+
+  const exportAsImage = async () => {
+    if (!boardRef.current) return;
+
+    try {
+      const canvas = await html2canvas(boardRef.current, {
+        backgroundColor: '#ffffff',
+        scale: 2,
+        useCORS: true,
+        logging: false,
+        imageTimeout: 15000,
+      });
+
+      const link = document.createElement('a');
+      link.download = `vision-board-${board?.title || 'export'}-${new Date().toISOString().split('T')[0]}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    } catch (err) {
+      console.error('Failed to export vision board as image:', err);
+      alert('Failed to export vision board. Please try again.');
+    }
+  };
+
+  const printBoard = () => {
+    if (!boardRef.current) return;
+
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+
+    const boardHtml = boardRef.current.outerHTML;
+    const styles = Array.from(document.styleSheets)
+      .map(sheet => {
+        try {
+          return Array.from(sheet.cssRules)
+            .map(rule => rule.cssText)
+            .join('\n');
+        } catch {
+          return '';
+        }
+      })
+      .join('\n');
+
+    const doc = printWindow.document;
+    doc.open();
+    doc.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>${board?.title || 'Vision Board'} - Print</title>
+          <style>
+            ${styles}
+            @media print {
+              @page { margin: 1cm; }
+              body { margin: 0; padding: 20px; background: white !important; }
+              .no-print { display: none !important; }
+              .card { box-shadow: none !important; border: 1px solid #e5e7eb !important; }
+            }
+          </style>
+        </head>
+        <body>
+          <h1 style="text-align: center; margin-bottom: 20px; color: #1f2937;">${board?.title || 'Vision Board'}</h1>
+          ${boardHtml}
+          <script>
+            window.onload = function() {
+              window.print();
+              window.onafterprint = function() { window.close(); };
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    doc.close();
+  };
+
   return (
     <Page
       title="Vision Board"
@@ -343,6 +419,20 @@ export default function VisionBoard() {
               {status.pendingCount} pending
             </span>
           )}
+          <button
+            onClick={exportAsImage}
+            className="btn-secondary text-sm"
+            title="Export as image"
+          >
+            📸 Export Image
+          </button>
+          <button
+            onClick={printBoard}
+            className="btn-secondary text-sm"
+            title="Print vision board"
+          >
+            🖨️ Print
+          </button>
           <button
             onClick={() => setShowCreateBoard(true)}
             className="btn-primary text-sm"
@@ -413,7 +503,10 @@ export default function VisionBoard() {
               items={board?.sections.map(s => s.id) || []}
               strategy={verticalListSortingStrategy}
             >
-              <div className="relative h-[600px] bg-gradient-to-br from-gray-50 to-white dark:from-gray-800 dark:to-gray-900 p-4">
+              <div
+                ref={boardRef}
+                className="relative h-[600px] bg-gradient-to-br from-gray-50 to-white dark:from-gray-800 dark:to-gray-900 p-4"
+              >
                 {board?.sections.map((section) => (
                   <SortableSection
                     key={section.id}

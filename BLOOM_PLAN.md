@@ -97,8 +97,8 @@
 ## Phase 14: Data Export/Import
 - [x] Export all data as JSON
 - [x] Import from JSON backup (with validation)
-- [ ] Export vision board as image (html2canvas)
-- [ ] Print-friendly views
+- [x] Export vision board as image (html2canvas)
+- [x] Print-friendly views (vision board)
 
 ## Phase 15: Mobile App Wrapper (Capacitor)
 - [ ] Add Capacitor to web project
