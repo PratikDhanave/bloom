@@ -1,15 +1,34 @@
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
+import { lazy, Suspense } from 'react';
 import Layout from './components/Layout';
-import VisionBoard from './pages/VisionBoard';
-import Affirmations from './pages/Affirmations';
-import Gratitude from './pages/Gratitude';
-import DreamGoals from './pages/DreamGoals';
-import Settings from './pages/Settings';
-import About from './pages/About';
-import Login from './pages/Login';
 import { isAuthenticated } from './hooks/useAuth';
 import { AnimatedPage } from './components/Animations';
+import { Skeleton } from './components/Animations';
+
+// Lazy-loaded page components for code splitting
+const VisionBoard = lazy(() => import('./pages/VisionBoard'));
+const Affirmations = lazy(() => import('./pages/Affirmations'));
+const Gratitude = lazy(() => import('./pages/Gratitude'));
+const DreamGoals = lazy(() => import('./pages/DreamGoals'));
+const Settings = lazy(() => import('./pages/Settings'));
+const About = lazy(() => import('./pages/About'));
+const Login = lazy(() => import('./pages/Login'));
+
+// Loading skeleton for lazy components
+function PageSkeleton() {
+  return (
+    <div className="p-6 space-y-6">
+      <Skeleton className="h-8 w-48 rounded" />
+      <Skeleton className="h-4 w-64 rounded" />
+      <div className="space-y-4">
+        <Skeleton className="h-24 w-full rounded-lg" />
+        <Skeleton className="h-24 w-full rounded-lg" />
+        <Skeleton className="h-24 w-full rounded-lg" />
+      </div>
+    </div>
+  );
+}
 
 // AuthedLayout is used as the route element for all protected routes.
 // If the user is not authenticated it redirects to /login; otherwise
@@ -29,17 +48,49 @@ function AnimatedRoutes() {
     <AnimatePresence mode="wait">
       <Routes location={location} key={location.pathname}>
         {/* Public route — no auth required */}
-        <Route path="/login" element={<Login />} />
+        <Route path="/login" element={
+          <Suspense fallback={<PageSkeleton />}>
+            <Login />
+          </Suspense>
+        } />
 
         {/* Protected routes — wrapped in auth guard via AuthedLayout */}
         <Route element={<AuthedLayout />}>
-          <Route path="/" element={<AnimatedPage><VisionBoard /></AnimatedPage>} />
-          <Route path="/vision-board" element={<AnimatedPage><VisionBoard /></AnimatedPage>} />
-          <Route path="/affirmations" element={<AnimatedPage><Affirmations /></AnimatedPage>} />
-          <Route path="/gratitude" element={<AnimatedPage><Gratitude /></AnimatedPage>} />
-          <Route path="/dream-goals" element={<AnimatedPage><DreamGoals /></AnimatedPage>} />
-          <Route path="/settings" element={<AnimatedPage><Settings /></AnimatedPage>} />
-          <Route path="/about" element={<AnimatedPage><About /></AnimatedPage>} />
+          <Route path="/" element={
+            <Suspense fallback={<PageSkeleton />}>
+              <AnimatedPage><VisionBoard /></AnimatedPage>
+            </Suspense>
+          } />
+          <Route path="/vision-board" element={
+            <Suspense fallback={<PageSkeleton />}>
+              <AnimatedPage><VisionBoard /></AnimatedPage>
+            </Suspense>
+          } />
+          <Route path="/affirmations" element={
+            <Suspense fallback={<PageSkeleton />}>
+              <AnimatedPage><Affirmations /></AnimatedPage>
+            </Suspense>
+          } />
+          <Route path="/gratitude" element={
+            <Suspense fallback={<PageSkeleton />}>
+              <AnimatedPage><Gratitude /></AnimatedPage>
+            </Suspense>
+          } />
+          <Route path="/dream-goals" element={
+            <Suspense fallback={<PageSkeleton />}>
+              <AnimatedPage><DreamGoals /></AnimatedPage>
+            </Suspense>
+          } />
+          <Route path="/settings" element={
+            <Suspense fallback={<PageSkeleton />}>
+              <AnimatedPage><Settings /></AnimatedPage>
+            </Suspense>
+          } />
+          <Route path="/about" element={
+            <Suspense fallback={<PageSkeleton />}>
+              <AnimatedPage><About /></AnimatedPage>
+            </Suspense>
+          } />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

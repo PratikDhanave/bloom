@@ -295,19 +295,29 @@ export function AnimatedToast({
 export function Confetti({ isActive }: { isActive: boolean }) {
   if (!isActive) return null;
 
+  const [width, setWidth] = useState(0);
+  const [height, setHeight] = useState(0);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setWidth(window.innerWidth);
+      setHeight(window.innerHeight);
+    }
+  }, []);
+
   const confettiColors = ['#4285f4', '#4caf50', '#f44336', '#ffab00', '#9c27b0', '#ffffff'];
   const pieces = Array.from({ length: 50 }, (_, i) => (
     <motion.div
       key={i}
       initial={{
-        x: Math.random() * window.innerWidth,
+        x: Math.random() * (width || 1920),
         y: -20,
         opacity: 1,
         rotate: Math.random() * 360,
       }}
       animate={{
-        y: window.innerHeight + 100,
-        x: Math.random() * window.innerWidth,
+        y: (height || 1080) + 100,
+        x: Math.random() * (width || 1920),
         rotate: Math.random() * 720 + 360,
         opacity: 0,
       }}

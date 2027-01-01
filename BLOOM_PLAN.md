@@ -121,11 +121,11 @@
 - [x] Screen reader testing
 
 ## Phase 18: Performance Optimization
-- [ ] Code splitting by route
-- [ ] Lazy load heavy components
-- [ ] Virtualize long lists (gratitude, affirmations)
-- [ ] Optimize bundle size
-- [ ] Add PWA manifest and service worker
+- [x] Code splitting by route
+- [x] Lazy load heavy components
+- [x] Virtualize long lists (gratitude, affirmations)
+- [x] Optimize bundle size
+- [x] Add PWA manifest and service worker
 
 ## Phase 19: Testing & Quality
 - [ ] Unit tests for store (Go)

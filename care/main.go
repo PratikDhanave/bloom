@@ -340,6 +340,9 @@ func main() {
 		}
 	})
 
+	// Initialize trusted proxy configuration
+	initTrustedProxies()
+
 	// Auth setup: in local-first mode, use simplified auth; otherwise use JWT
 	authStore := auth.NewCredentialStore()
 	authSecret := auth.JWTSecret()

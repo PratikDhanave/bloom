@@ -9,6 +9,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +17,45 @@ import (
 	"github.com/PratikDhanave/bloom/pkg/auth"
 	"golang.org/x/time/rate"
 )
+
+// trustedProxyCIDRs holds CIDR ranges of trusted proxies.
+// When empty (default), only RemoteAddr is used.
+// Configure via BLOOM_TRUSTED_PROXY_CIDRS env var in production behind a reverse proxy.
+var trustedProxyCIDRs []string
+
+// initTrustedProxies parses the BLOOM_TRUSTED_PROXY_CIDRS environment variable.
+func initTrustedProxies() {
+	if cidrs := strings.TrimSpace(getEnv("BLOOM_TRUSTED_PROXY_CIDRS", "")); cidrs != "" {
+		for _, cidr := range strings.Split(cidrs, ",") {
+			cidr = strings.TrimSpace(cidr)
+			if cidr != "" {
+				trustedProxyCIDRs = append(trustedProxyCIDRs, cidr)
+			}
+		}
+	}
+}
+
+// isTrustedProxy checks if the given IP is in the trusted proxy CIDR list.
+func isTrustedProxy(ip string) bool {
+	for _, cidr := range trustedProxyCIDRs {
+		_, network, err := net.ParseCIDR(cidr)
+		if err != nil {
+			continue
+		}
+		if network.Contains(net.ParseIP(ip)) {
+			return true
+		}
+	}
+	return false
+}
+
+// getEnv gets an environment variable or returns a default.
+func getEnv(key, defaultValue string) string {
+	if value, ok := os.LookupEnv(key); ok {
+		return value
+	}
+	return defaultValue
+}
 
 // contextKey is an unexported type for context keys in this package.
 type contextKey int
@@ -36,51 +76,116 @@ var publicRoutes = []string{
 	"GET /readyz",
 }
 
-// rateLimiterMap holds per-IP rate limiters with LRU eviction
-type rateLimiterMap struct {
-	mu       sync.Mutex
-	limiters map[string]*rate.Limiter
-	limit    rate.Limit
-	burst    int
-	maxSize  int
+// limiterEntry holds a rate limiter with last access time for TTL-based cleanup
+type limiterEntry struct {
+	limiter     *rate.Limiter
+	lastAccess  time.Time
 }
 
-func newRateLimiterMap(limit rate.Limit, burst int, maxSize int) *rateLimiterMap {
-	return &rateLimiterMap{
-		limiters: make(map[string]*rate.Limiter),
-		limit:    limit,
-		burst:    burst,
-		maxSize:  maxSize,
+// rateLimiterMap holds per-IP rate limiters with TTL-based cleanup and LRU eviction
+type rateLimiterMap struct {
+	mu         sync.Mutex
+	limiters   map[string]*limiterEntry
+	limit      rate.Limit
+	burst      int
+	maxSize    int
+	ttl        time.Duration
+	stopCleanup chan struct{}
+}
+
+func newRateLimiterMap(limit rate.Limit, burst int, maxSize int, ttl time.Duration) *rateLimiterMap {
+	rlm := &rateLimiterMap{
+		limiters:   make(map[string]*limiterEntry),
+		limit:      limit,
+		burst:      burst,
+		maxSize:    maxSize,
+		ttl:        ttl,
+		stopCleanup: make(chan struct{}),
 	}
+
+	// Start background cleanup goroutine
+	go rlm.cleanupLoop()
+
+	return rlm
 }
 
 func (rlm *rateLimiterMap) getLimiter(ip string) *rate.Limiter {
 	rlm.mu.Lock()
 	defer rlm.mu.Unlock()
 
-	if limiter, ok := rlm.limiters[ip]; ok {
-		return limiter
+	now := time.Now()
+
+	if entry, ok := rlm.limiters[ip]; ok {
+		// Update last access time
+		entry.lastAccess = now
+		return entry.limiter
 	}
 
-	// LRU eviction if at capacity
+	// LRU eviction if at capacity (remove oldest entry)
 	if len(rlm.limiters) >= rlm.maxSize {
-		// Remove a random entry (simple LRU approximation)
-		for k := range rlm.limiters {
-			delete(rlm.limiters, k)
-			break
+		var oldestIP string
+		var oldestTime time.Time
+		first := true
+		for k, v := range rlm.limiters {
+			if first || v.lastAccess.Before(oldestTime) {
+				oldestIP = k
+				oldestTime = v.lastAccess
+				first = false
+			}
+		}
+		if oldestIP != "" {
+			delete(rlm.limiters, oldestIP)
 		}
 	}
 
 	limiter := rate.NewLimiter(rlm.limit, rlm.burst)
-	rlm.limiters[ip] = limiter
+	rlm.limiters[ip] = &limiterEntry{
+		limiter:    limiter,
+		lastAccess: now,
+	}
 	return limiter
+}
+
+// cleanupLoop periodically removes stale limiters
+func (rlm *rateLimiterMap) cleanupLoop() {
+	ticker := time.NewTicker(rlm.ttl / 2) // Run cleanup at half TTL interval
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ticker.C:
+			rlm.cleanupStale()
+		case <-rlm.stopCleanup:
+			return
+		}
+	}
+}
+
+// cleanupStale removes entries that haven't been accessed within TTL
+func (rlm *rateLimiterMap) cleanupStale() {
+	rlm.mu.Lock()
+	defer rlm.mu.Unlock()
+
+	now := time.Now()
+	cutoff := now.Add(-rlm.ttl)
+
+	for ip, entry := range rlm.limiters {
+		if entry.lastAccess.Before(cutoff) {
+			delete(rlm.limiters, ip)
+		}
+	}
+}
+
+// Stop stops the cleanup goroutine
+func (rlm *rateLimiterMap) Stop() {
+	close(rlm.stopCleanup)
 }
 
 // Per-endpoint rate limiter maps
 var (
-	loginLimiters    = newRateLimiterMap(rate.Every(time.Minute/5), 5, 10000)    // 5 per minute
-	onboardLimiters  = newRateLimiterMap(rate.Every(time.Hour/3), 3, 10000)       // 3 per hour
-	refreshLimiters  = newRateLimiterMap(rate.Every(time.Minute/10), 10, 10000)   // 10 per minute
+	loginLimiters    = newRateLimiterMap(rate.Every(time.Minute/5), 5, 10000, 24*time.Hour)    // 5 per minute, 24h TTL
+	onboardLimiters  = newRateLimiterMap(rate.Every(time.Hour/3), 3, 10000, 24*time.Hour)       // 3 per hour, 24h TTL
+	refreshLimiters  = newRateLimiterMap(rate.Every(time.Minute/10), 10, 10000, 24*time.Hour)   // 10 per minute, 24h TTL
 )
 
 // authMiddleware returns an HTTP middleware that validates Bearer tokens on
@@ -161,8 +266,31 @@ func rateLimitMiddleware(limiters *rateLimiterMap, next http.HandlerFunc) http.H
 // NOTE: Only trust X-Forwarded-For/X-Real-IP when behind a known trusted proxy.
 // For local-first mode, this should only bind to localhost anyway.
 func getClientIP(r *http.Request) string {
-	// In local-first mode, we only bind to localhost, so RemoteAddr is sufficient
-	// For production behind proxy, configure trusted proxy and use specific header
+	// If behind a trusted proxy, use X-Forwarded-For or X-Real-IP
+	if len(trustedProxyCIDRs) > 0 {
+		clientIP, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			clientIP = r.RemoteAddr
+		}
+
+		// Only trust proxy headers if the immediate client is a trusted proxy
+		if isTrustedProxy(clientIP) {
+			// X-Forwarded-For: client, proxy1, proxy2
+			if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+				ips := strings.Split(xff, ",")
+				// The first IP is the original client
+				return strings.TrimSpace(ips[0])
+			}
+			// X-Real-IP is set by some proxies (e.g., nginx)
+			if xri := r.Header.Get("X-Real-IP"); xri != "" {
+				return strings.TrimSpace(xri)
+			}
+		}
+		// Not a trusted proxy or no proxy headers - use direct client IP
+		return clientIP
+	}
+
+	// No trusted proxies configured - use RemoteAddr directly
 	ip, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
@@ -217,16 +345,44 @@ func (a *authServer) onboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Create user if doesn't exist - always return generic response to prevent user enumeration
-	// Use same response format regardless of whether user exists
+	// Try to create user
 	u, err := a.store.CreateUser(body.Email, body.Password, "user")
 	if err != nil {
-		// Generic error message - don't reveal if user exists
+		// Check if it's a duplicate user error
+		if strings.Contains(strings.ToLower(err.Error()), "duplicate") ||
+		   strings.Contains(strings.ToLower(err.Error()), "already exists") ||
+		   strings.Contains(strings.ToLower(err.Error()), "unique constraint") {
+			// User exists - verify credentials and log them in (same response as new user)
+			u, err = a.store.Verify(body.Email, body.Password)
+			if err != nil {
+				// Invalid password for existing user - same generic response
+				http.Error(w, "if the email is not registered, an account will be created", http.StatusOK)
+				return
+			}
+			// Valid credentials for existing user - issue token
+			tok, err := a.store.IssueToken(u, a.secret, tokenTTL)
+			if err != nil {
+				http.Error(w, "token issuance failed", http.StatusInternalServerError)
+				return
+			}
+			writeJSON(w, map[string]any{
+				"token":      tok,
+				"expires_at": time.Now().Add(tokenTTL).UTC().Format(time.RFC3339),
+				"role":       u.Role,
+				"user": map[string]any{
+					"id":    u.ID,
+					"email": u.Email,
+					"role":  u.Role,
+				},
+			})
+			return
+		}
+		// Other error - return generic response
 		http.Error(w, "if the email is not registered, an account will be created", http.StatusOK)
 		return
 	}
 
-	// Issue token for immediate login
+	// Issue token for immediate login (new user)
 	tok, err := a.store.IssueToken(u, a.secret, tokenTTL)
 	if err != nil {
 		http.Error(w, "token issuance failed", http.StatusInternalServerError)
